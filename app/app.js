@@ -325,6 +325,17 @@ var app = {
           gameElements.set(appid, this);
         });
 
+        // Archive & Delete UI: hover Archive button on each tile + the "Archived (N)" panel.
+        if (window.archiveUI) {
+          window.archiveUI.attach({
+            blacklist,
+            achievements,
+            config: self.config,
+            remote,
+            archiveGame: addToBlacklist,
+          });
+        }
+
         $('#btn-game-config-cancel, #game-config .overlay').on('click', function () {
           self.onGameConfigCancelClick($(this));
         });
@@ -377,7 +388,7 @@ var app = {
           menu.append(
             new MenuItem({
               icon: nativeImage.createFromPath(path.join(appPath, 'resources/img/cross.png')),
-              label: $('#game-list').attr('data-contextMenu0'),
+              label: 'Archive',
               click() {
                 addToBlacklist(appid);
               },
