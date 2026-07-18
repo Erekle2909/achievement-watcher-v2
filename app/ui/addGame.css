@@ -1,0 +1,116 @@
+/* "+ Add game" button + manual App ID modal */
+
+#add-game-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 10px;
+  padding: 0 12px;
+  height: 28px;
+  border-radius: 4px;
+  background: rgba(91, 163, 43, 0.16);
+  color: #a8e08a;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+#add-game-btn:hover {
+  background: #5ba32b;
+  color: #0b1a10;
+}
+#add-game-btn i {
+  font-size: 11px;
+}
+
+/* manual App ID modal */
+#addgame-appid-modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(6, 12, 18, 0.66);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9500;
+  animation: ag-fade 0.16s ease;
+}
+@keyframes ag-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.ag-window {
+  width: min(520px, 92vw);
+  background: #1b2838;
+  border: 1px solid rgba(102, 192, 244, 0.18);
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+}
+.ag-head {
+  padding: 15px 18px;
+  background: linear-gradient(90deg, #16202d, #1b2838);
+  color: #fff;
+  font-size: 15px;
+}
+.ag-head i {
+  color: #66c0f4;
+  margin-right: 8px;
+}
+.ag-body {
+  padding: 16px 18px;
+  color: #c7d5e0;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.ag-body p {
+  margin: 0 0 12px;
+}
+.ag-input {
+  display: block;
+  width: 100%;
+  padding: 9px 11px;
+  background: #0e161f;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 5px;
+  color: #fff;
+  font-size: 13px;
+  box-sizing: border-box;
+}
+.ag-input:focus {
+  outline: none;
+  border-color: #66c0f4;
+}
+.ag-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 13px 18px;
+  background: #16202d;
+}
+.ag-foot button {
+  border: 0;
+  border-radius: 4px;
+  padding: 9px 15px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.ag-cancel {
+  background: rgba(255, 255, 255, 0.09);
+  color: #c7d5e0;
+}
+.ag-cancel:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+.ag-go {
+  background: #5ba32b;
+  color: #fff;
+}
+.ag-go:disabled {
+  background: #2a3a24;
+  color: #6a7a60;
+  cursor: not-allowed;
+}
+.ag-go:not(:disabled):hover {
+  background: #6bbb35;
+}
