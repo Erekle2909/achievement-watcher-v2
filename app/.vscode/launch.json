@@ -1,0 +1,166 @@
+{
+  "version": "0.2.0",
+  "compounds": [
+    {
+      "name": "Debug Main",
+      "configurations": ["Electron: Main + Renderer", "Renderer: Attach to Chrome"]
+    },
+    {
+      "name": "Debug Overlay",
+      "configurations": ["Electron: Overlay + Renderer", "Renderer: Attach to Chrome"]
+    },
+    {
+      "name": "Debug Notification",
+      "configurations": ["Electron: Notification + Renderer", "Renderer: Attach to Chrome"]
+    },
+    {
+      "name": "Debug Progress",
+      "configurations": ["Electron: Progress + Renderer", "Renderer: Attach to Chrome"]
+    },
+    { "name": "Debug Playtime", "configurations": ["Electron: Playtime + Renderer", "Renderer: Attach to Chrome"] }
+  ],
+  "configurations": [
+    {
+      "name": "Electron: Main + Renderer",
+      "presentation": {
+        "hidden": true
+      },
+      "type": "node",
+      "request": "launch",
+      "protocol": "inspector",
+      "runtimeExecutable": "${workspaceFolder}/node_modules/.bin/electron",
+      "windows": {
+        "runtimeExecutable": "${workspaceFolder}/node_modules/.bin/electron.cmd"
+      },
+      "args": [".", "--remote-debugging-port=9222"],
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "ELECTRON_DISABLE_SECURITY_WARNINGS": "true"
+      }
+    },
+    {
+      "name": "Electron: Overlay + Renderer",
+      "presentation": {
+        "hidden": true
+      },
+      "type": "node",
+      "request": "launch",
+      "protocol": "inspector",
+      "runtimeExecutable": "${workspaceFolder}/node_modules/.bin/electron",
+      "windows": {
+        "runtimeExecutable": "${workspaceFolder}/node_modules/.bin/electron.cmd"
+      },
+      "args": [".", "--remote-debugging-port=9222", "--wintype=overlay", "--appid=2617700"],
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "ELECTRON_DISABLE_SECURITY_WARNINGS": "true"
+      }
+    },
+    {
+      "name": "Electron: Notification + Renderer",
+      "presentation": {
+        "hidden": true
+      },
+      "type": "node",
+      "request": "launch",
+      "protocol": "inspector",
+      "runtimeExecutable": "${workspaceFolder}/node_modules/.bin/electron",
+      "windows": {
+        "runtimeExecutable": "${workspaceFolder}/node_modules/.bin/electron.cmd"
+      },
+      "args": [".", "--remote-debugging-port=9222", "--wintype=achievement", "--appid=2993780", "--ach=ACHIEVEMENT_0001"],
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "ELECTRON_DISABLE_SECURITY_WARNINGS": "true"
+      }
+    },
+    {
+      "name": "Electron: Playtime + Renderer",
+      "presentation": {
+        "hidden": true
+      },
+      "type": "node",
+      "request": "launch",
+      "protocol": "inspector",
+      "runtimeExecutable": "${workspaceFolder}/node_modules/.bin/electron",
+      "windows": {
+        "runtimeExecutable": "${workspaceFolder}/node_modules/.bin/electron.cmd"
+      },
+      "args": [".", "--remote-debugging-port=9222", "--wintype=playtime", "--appid=1086940", "--description='Started Playing'"],
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "ELECTRON_DISABLE_SECURITY_WARNINGS": "true"
+      }
+    },
+    {
+      "name": "Electron: Progress + Renderer",
+      "presentation": {
+        "hidden": true
+      },
+      "type": "node",
+      "request": "launch",
+      "protocol": "inspector",
+      "runtimeExecutable": "${workspaceFolder}/node_modules/.bin/electron",
+      "windows": {
+        "runtimeExecutable": "${workspaceFolder}/node_modules/.bin/electron.cmd"
+      },
+      "args": [".", "--remote-debugging-port=9222", "--wintype=progress", "--appid=1086940", "--ach=BG3_Quest01", "--count=3/10"],
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "ELECTRON_DISABLE_SECURITY_WARNINGS": "true"
+      }
+    },
+    {
+      "name": "Renderer: Attach to Chrome",
+      "presentation": {
+        "hidden": true
+      },
+      "type": "chrome",
+      "request": "attach",
+      "port": 9222,
+      "webRoot": "${workspaceFolder}",
+      "timeout": 10000
+    },
+    {
+      "command": "npm start",
+      "name": "Run npm start",
+      "request": "launch",
+      "type": "node-terminal",
+      "runtimeArgs": ["run-script", "debug"],
+      "presentation": {
+        "hidden": true
+      }
+    },
+    {
+      "name": "Electron: All",
+      "type": "pwa-electron",
+      "request": "launch",
+      "program": "${workspaceFolder}/node_modules/.bin/electron",
+      "args": ["."],
+      "cwd": "${workspaceFolder}",
+      "runtimeExecutable": null,
+      "outputCapture": "std",
+      "env": {
+        "ELECTRON_ENABLE_LOGGING": "true"
+      },
+      "presentation": {
+        "hidden": true
+      }
+    },
+    {
+      "name": "Debug Main Process",
+      "type": "node",
+      "request": "launch",
+      "cwd": "${workspaceFolder}",
+      "runtimeExecutable": "${workspaceFolder}\\node_modules\\.bin\\electron",
+      "windows": {
+        "runtimeExecutable": "${workspaceFolder}\\node_modules\\.bin\\electron.cmd"
+      },
+      "args": ["."],
+      "outputCapture": "std",
+      "presentation": {
+        "hidden": true
+      }
+    }
+  ]
+}
