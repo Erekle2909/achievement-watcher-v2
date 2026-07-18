@@ -239,7 +239,15 @@ var app = {
             </li>
             `;
 
-            elem.append(template);
+            const $tile = $(template);
+            elem.append($tile);
+            // Populate the tile lookup HERE, as each tile actually enters the DOM. onGame is
+            // deferred via requestAnimationFrame (parser/achievements.js:408), so the post-makeList
+            // .then ran before any tile existed -> gameElements was always empty, silently breaking
+            // the right-click Blacklist, tile-open, and archive removal. Keying it here keeps the
+            // Map in sync with the DOM regardless of the streaming/paint timing.
+            const addedTile = $tile.find('.game-box')[0] || ($tile.hasClass('game-box') ? $tile[0] : null);
+            if (addedTile) gameElements.set(`${game.appid}`, addedTile);
             gameList.push(game);
             $('#user-info .info .stats li:eq(1) span.data').text(
               `${gameList.length}/${gameList.filter((game) => game.achievement.unlocked == game.achievement.total).length}`
