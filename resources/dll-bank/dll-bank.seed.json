@@ -1,0 +1,17 @@
+{
+  "active": "gbe-fork-experimental-2025-03-20",
+  "dlls": [
+    {
+      "id": "gbe-fork-experimental-2025-03-20",
+      "label": "GBE FORK experimental (recommended)",
+      "source_url": "https://github.com/Detanup01/gbe_fork",
+      "release_date": "2025-03-20",
+      "bundled": true,
+      "local_path": "C:\\Users\\ErekleTheThird\\AppData\\Local\\Programs\\Achievement Watcher\\resources\\dll-bank\\gbe-fork-2025-03-20",
+      "sha256_api": "76B8878C1FDE0A0F450D59259FD31DB3B0C033650364ED502854AAF7E69C4A16",
+      "sha256_steamclient": "B7D54E9835032609383F12692088186A7C6DF1853FD4B8A1B53D2550E25AE155"
+    }
+  ],
+  "known_good_hashes": [],
+  "known_crack_hashes": []
+}
