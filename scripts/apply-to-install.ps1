@@ -71,6 +71,13 @@ Info "overlaying reliability fixes (ported from Achievement-Watcher-Fixed)..."
 Overlay 'app\parser\steam.js'                        (Join-Path $appDir 'parser\steam.js')
 Overlay 'app\parser\achievements.js'                 (Join-Path $appDir 'parser\achievements.js')
 
+Info "overlaying Archive & Delete feature..."
+Overlay 'app\parser\gameManage.js'                   (Join-Path $appDir 'parser\gameManage.js')
+Overlay 'app\parser\blacklist.js'                    (Join-Path $appDir 'parser\blacklist.js')
+Overlay 'app\electron\ipc.js'                         (Join-Path $appDir 'electron\ipc.js')
+Overlay 'app\ui\archive.css'                          (Join-Path $appDir 'ui\archive.css')
+Overlay 'app\ui\archive.js'                           (Join-Path $appDir 'ui\archive.js')
+
 Info "overlaying Smart Goldberg files..."
 Overlay 'watchdog\dllManager'                       (Join-Path $InstallPath 'watchdog\dllManager')
 Overlay 'watchdog\websocket.js'                      (Join-Path $InstallPath 'watchdog\websocket.js')
