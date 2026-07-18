@@ -397,8 +397,11 @@ module.exports.makeList = async (option, callbackProgress, onGame = () => {}) =>
         let game = await this.getSavedAchievementsForAppid(option, appid, appidList);
         endTime = Date.now();
         if (!game) {
-          blacklist.add(appid.appid);
-          debug.log(`[${appid.appid}] took ${(endTime - startTime) / 1000} seconds.`);
+          // FIX (fork): do NOT auto-blacklist on a failed load. A transient cause
+          // (no Steam Web API key yet, network/rate-limit, schema CDN down) must not
+          // permanently hide a game -- it is retried on the next scan. Manual/UI
+          // blacklisting and the server bogus-list remain in effect.
+          debug.log(`[${appid.appid}] could not load (will retry next scan) - took ${(endTime - startTime) / 1000} seconds.`);
         }
         if (game && game.achievement && game.achievement.total > 0) {
           result.push(game);
