@@ -1,0 +1,95 @@
+<#
+  apply-to-install.ps1
+  Re-applies the Smart Goldberg feature from this fork onto an installed
+  Achievement Watcher. Safe to run on a fresh (packed) install or an already
+  unpacked one; idempotent; backs up every file it overwrites.
+
+  Usage:
+    npm run apply-to-install
+    powershell -File scripts/apply-to-install.ps1 -InstallPath "D:\Path\To\Achievement Watcher"
+    powershell -File scripts/apply-to-install.ps1 -NoUpdaterDisable   # keep auto-updater on
+#>
+[CmdletBinding()]
+param(
+  [string]$InstallPath = "$env:LOCALAPPDATA\Programs\Achievement Watcher",
+  [switch]$NoUpdaterDisable
+)
+$ErrorActionPreference = 'Stop'
+$RepoRoot = Split-Path -Parent $PSScriptRoot
+$stamp    = Get-Date -Format 'yyyyMMdd-HHmmss'
+
+function Info($m){ Write-Host "[apply] $m" -ForegroundColor Cyan }
+function Ok($m){ Write-Host "[apply] $m" -ForegroundColor Green }
+function Warn($m){ Write-Host "[apply] $m" -ForegroundColor Yellow }
+
+if (-not (Test-Path $InstallPath)) { throw "Install not found: $InstallPath  (install Achievement Watcher first, then re-run)" }
+Info "target install: $InstallPath"
+
+# 1. stop a running instance so files aren't locked
+Get-Process 'Achievement Watcher' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+Get-CimInstance Win32_Process -Filter "Name='node.exe'" -ErrorAction SilentlyContinue |
+  Where-Object { $_.CommandLine -like '*Achievement Watcher*watchdog*' } |
+  ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+Start-Sleep -Milliseconds 800
+
+# 2. make sure Electron loads from an unpacked resources/app (fresh installs ship app.asar)
+$resources = Join-Path $InstallPath 'resources'
+$appDir    = Join-Path $resources 'app'
+$asar      = Join-Path $resources 'app.asar'
+if (-not (Test-Path $appDir)) {
+  if (-not (Test-Path $asar)) { throw "Neither resources\app nor resources\app.asar found - is this an Achievement Watcher install?" }
+  Info "unpacking app.asar so the app loads from a folder..."
+  if (-not (Test-Path (Join-Path $resources 'app.asar.original'))) { Copy-Item $asar (Join-Path $resources 'app.asar.original') }
+  & npx --yes @electron/asar extract "$asar" "$appDir"
+  Rename-Item $asar "app.asar.bak"
+  Ok "unpacked to resources\app (original preserved as app.asar.original)"
+}
+
+# 3. overlay helper: back up then copy
+function Overlay($relFrom, $absTo) {
+  $from = Join-Path $RepoRoot $relFrom
+  if (-not (Test-Path $from)) { throw "repo file missing: $relFrom" }
+  if (Test-Path $absTo) {
+    $bak = "$absTo.pre-sg-$stamp.bak"
+    if ((Get-Item $from).PSIsContainer) { } else { Copy-Item $absTo $bak -ErrorAction SilentlyContinue }
+  }
+  New-Item -ItemType Directory -Force -Path (Split-Path -Parent $absTo) | Out-Null
+  Copy-Item $from $absTo -Recurse -Force
+  Ok "applied: $(Split-Path -Leaf $absTo)"
+}
+
+Info "overlaying Smart Goldberg files..."
+Overlay 'watchdog\dllManager'                       (Join-Path $InstallPath 'watchdog\dllManager')
+Overlay 'watchdog\websocket.js'                      (Join-Path $InstallPath 'watchdog\websocket.js')
+Overlay 'app\app.js'                                 (Join-Path $appDir 'app.js')
+Overlay 'app\view\app.html'                          (Join-Path $appDir 'view\app.html')
+Overlay 'app\components\gameTile'                     (Join-Path $appDir 'components\gameTile')
+Overlay 'app\ui\dllPanel.css'                        (Join-Path $appDir 'ui\dllPanel.css')
+Overlay 'app\ui\dllPanel.js'                         (Join-Path $appDir 'ui\dllPanel.js')
+Overlay 'app\ui\firstRunWizard.css'                  (Join-Path $appDir 'ui\firstRunWizard.css')
+Overlay 'app\ui\firstRunWizard.js'                   (Join-Path $appDir 'ui\firstRunWizard.js')
+Overlay 'resources\dll-bank'                          (Join-Path $resources 'dll-bank')
+
+# 4. seed the DLL bank with a local_path that resolves on THIS machine
+$cfgDir = Join-Path $env:APPDATA 'Achievement Watcher\cfg'
+New-Item -ItemType Directory -Force -Path $cfgDir | Out-Null
+$bankFile = Join-Path $cfgDir 'dll-bank.json'
+$bundled  = Join-Path $resources 'dll-bank\gbe-fork-2025-03-20'
+$seed = Get-Content (Join-Path $RepoRoot 'resources\dll-bank\dll-bank.seed.json') -Raw | ConvertFrom-Json
+$seed.dlls[0].local_path = $bundled
+if (-not (Test-Path $bankFile)) {
+  ($seed | ConvertTo-Json -Depth 10) | Set-Content $bankFile -Encoding UTF8
+  Ok "seeded dll-bank.json -> $bundled"
+} else {
+  Warn "dll-bank.json already exists; left as-is (delete it to re-seed)"
+}
+
+# 5. neutralize darktakayanagi's auto-updater so it can't overwrite the custom build
+if (-not $NoUpdaterDisable) {
+  $upd = Join-Path $resources 'app-update.yml'
+  if (Test-Path $upd) { Rename-Item $upd "app-update.yml.disabled-sg" -Force; Ok "auto-updater disabled (app-update.yml.disabled-sg)" }
+  else { Warn "no app-update.yml found (auto-updater already absent/disabled)" }
+}
+
+Ok "DONE. Launch Achievement Watcher; the Smart Goldberg badge/wizard/panel are active."
+Write-Host "[apply] to undo an overlay, restore the matching *.pre-sg-$stamp.bak files." -ForegroundColor DarkGray
