@@ -13,6 +13,7 @@ const debug = new (require('@xan105/log'))({
 });
 
 const test = require('./notification-test.js');
+const dllManager = require('./dllManager');
 
 let WebSocket;
 
@@ -203,6 +204,43 @@ function incoming(message) {
               error: `${err}`,
             })
           );
+        });
+    } else if (req.cmd === 'dll-scan') {
+      debug.log(`WS[${this.id}] received command 'dll-scan'`);
+      dllManager.scanLibrary()
+        .then((registry) => {
+          this.send(JSON.stringify({ cmd: 'dll-scan', success: true, registry }));
+        })
+        .catch((err) => {
+          this.send(JSON.stringify({ cmd: 'dll-scan', success: false, error: String(err) }));
+        });
+    } else if (req.cmd === 'dll-swap') {
+      debug.log(`WS[${this.id}] received command 'dll-swap' appid=${req.appid}`);
+      dllManager.swapGame(req.appid)
+        .then((result) => {
+          this.send(JSON.stringify({
+            cmd: 'dll-swap',
+            appid: req.appid,
+            success: result.ok,
+            backupPath: result.ok ? result.backupPath : null,
+            error: result.ok ? null : { code: result.error.code, userMessage: result.error.userMessage, remediation: result.error.remediation },
+          }));
+        })
+        .catch((err) => {
+          this.send(JSON.stringify({ cmd: 'dll-swap', appid: req.appid, success: false, error: String(err) }));
+        });
+    } else if (req.cmd === 'dll-revert') {
+      debug.log(`WS[${this.id}] received command 'dll-revert' appid=${req.appid}`);
+      dllManager.revertGame(req.appid)
+        .then((result) => {
+          this.send(JSON.stringify({
+            cmd: 'dll-revert', appid: req.appid,
+            success: result.ok,
+            error: result.ok ? null : { code: result.error.code, userMessage: result.error.userMessage },
+          }));
+        })
+        .catch((err) => {
+          this.send(JSON.stringify({ cmd: 'dll-revert', appid: req.appid, success: false, error: String(err) }));
         });
     } else {
       debug.warn(`WS[${this.id}] received unknow command`);
