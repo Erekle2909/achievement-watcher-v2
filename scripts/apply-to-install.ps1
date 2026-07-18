@@ -74,18 +74,31 @@ Overlay 'app\ui\firstRunWizard.css'                  (Join-Path $appDir 'ui\firs
 Overlay 'app\ui\firstRunWizard.js'                   (Join-Path $appDir 'ui\firstRunWizard.js')
 Overlay 'resources\dll-bank'                          (Join-Path $resources 'dll-bank')
 
-# 4. seed the DLL bank with a local_path that resolves on THIS machine
+# 4. seed / merge the DLL bank with local_paths that resolve on THIS machine
 $cfgDir = Join-Path $env:APPDATA 'Achievement Watcher\cfg'
 New-Item -ItemType Directory -Force -Path $cfgDir | Out-Null
 $bankFile = Join-Path $cfgDir 'dll-bank.json'
-$bundled  = Join-Path $resources 'dll-bank\gbe-fork-2025-03-20'
 $seed = Get-Content (Join-Path $RepoRoot 'resources\dll-bank\dll-bank.seed.json') -Raw | ConvertFrom-Json
-$seed.dlls[0].local_path = $bundled
+foreach ($d in $seed.dlls) {
+  $dir = if ($d.PSObject.Properties.Name -contains 'bundle_dir' -and $d.bundle_dir) { $d.bundle_dir } else { $d.local_path }
+  $d.local_path = Join-Path $resources ("dll-bank\" + $dir)
+}
 if (-not (Test-Path $bankFile)) {
   ($seed | ConvertTo-Json -Depth 10) | Set-Content $bankFile -Encoding UTF8
-  Ok "seeded dll-bank.json -> $bundled"
+  Ok "seeded dll-bank.json (active: $($seed.active))"
 } else {
-  Warn "dll-bank.json already exists; left as-is (delete it to re-seed)"
+  # merge: add bundled entries the user doesn't have yet + refresh local_paths; keep THEIR active choice
+  $bank = Get-Content $bankFile -Raw | ConvertFrom-Json
+  $dllList = @($bank.dlls)
+  $existingIds = @($dllList | ForEach-Object { $_.id })
+  $added = 0
+  foreach ($d in $seed.dlls) {
+    if ($existingIds -notcontains $d.id) { $dllList += $d; $added++ }
+    else { foreach ($e in $dllList) { if ($e.id -eq $d.id) { $e.local_path = $d.local_path } } }
+  }
+  $bank.dlls = $dllList
+  ($bank | ConvertTo-Json -Depth 10) | Set-Content $bankFile -Encoding UTF8
+  Ok "merged dll-bank.json (+$added new build(s); kept your active: $($bank.active))"
 }
 
 # 5. neutralize darktakayanagi's auto-updater so it can't overwrite the custom build

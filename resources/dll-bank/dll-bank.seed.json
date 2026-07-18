@@ -1,17 +1,37 @@
 {
-  "active": "gbe-fork-experimental-2025-03-20",
+  "active": "gbe-fork-experimental-2026-05-30",
   "dlls": [
     {
+      "id": "gbe-fork-experimental-2026-05-30",
+      "label": "GBE FORK experimental (recommended — 2026-05-30, VS22/Win10)",
+      "source_url": "https://github.com/Detanup01/gbe_fork",
+      "release_tag": "release-2026_05_30",
+      "release_date": "2026-05-30",
+      "variant": "emu-win-release-vs22",
+      "bundled": true,
+      "bundle_dir": "gbe-fork-2026-05-30",
+      "local_path": "gbe-fork-2026-05-30",
+      "sha256_api": "7E1553371A51D5433863847606DBF7A89CDEE9FFA94B1A792F918717237AABB3",
+      "sha256_steamclient": "C8F2747A69E96732F82AF251B69FF25A5126D71AC400614E1A077DBA66E636F8"
+    },
+    {
       "id": "gbe-fork-experimental-2025-03-20",
-      "label": "GBE FORK experimental (recommended)",
+      "label": "GBE FORK experimental (previous — 2025-03-20)",
       "source_url": "https://github.com/Detanup01/gbe_fork",
       "release_date": "2025-03-20",
       "bundled": true,
-      "local_path": "C:\\Users\\ErekleTheThird\\AppData\\Local\\Programs\\Achievement Watcher\\resources\\dll-bank\\gbe-fork-2025-03-20",
+      "bundle_dir": "gbe-fork-2025-03-20",
+      "local_path": "gbe-fork-2025-03-20",
       "sha256_api": "76B8878C1FDE0A0F450D59259FD31DB3B0C033650364ED502854AAF7E69C4A16",
       "sha256_steamclient": "B7D54E9835032609383F12692088186A7C6DF1853FD4B8A1B53D2550E25AE155"
     }
   ],
-  "known_good_hashes": [],
+  "known_good_hashes": [
+    {
+      "sha256": "76B8878C1FDE0A0F450D59259FD31DB3B0C033650364ED502854AAF7E69C4A16",
+      "label": "GBE FORK experimental 2025-03-20",
+      "family": "goldberg"
+    }
+  ],
   "known_crack_hashes": []
 }
