@@ -73,3 +73,34 @@ module.exports.add = async (appid) => {
     throw err;
   }
 };
+
+// Restore an archived game: drop it from the USER exclusion file only (never the
+// hardcoded/server system bogus-list that get() merges in).
+module.exports.remove = async (appid) => {
+  try {
+    let userExclusion;
+    try {
+      userExclusion = JSON.parse(fs.readFileSync(exclusionFile, 'utf8'));
+    } catch (e) {
+      userExclusion = [];
+    }
+    const next = userExclusion.filter((id) => String(id) !== String(appid));
+    if (next.length !== userExclusion.length) {
+      fs.mkdirSync(path.dirname(exclusionFile), { recursive: true });
+      fs.writeFileSync(exclusionFile, JSON.stringify(next, null, 2), 'utf8');
+      debug.log(`Un-archived ${appid}`);
+    }
+  } catch (err) {
+    throw err;
+  }
+};
+
+// The user-archived appids ONLY (what the Archived view lists) -- excludes the system
+// bogus-list (Spacewar 480, Steamworks redists, etc.) that get() folds in.
+module.exports.getUserExclusion = async () => {
+  try {
+    return JSON.parse(fs.readFileSync(exclusionFile, 'utf8'));
+  } catch (e) {
+    return [];
+  }
+};
