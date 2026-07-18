@@ -1,8 +1,9 @@
 'use strict';
 
-const { app, ipcMain, BrowserWindow } = require('electron');
+const { app, ipcMain, BrowserWindow, shell } = require('electron');
 const path = require('path');
 const { fetchIcon } = require('../parser/steam');
+const gameManage = require('../parser/gameManage.js');
 const { pathToFileURL } = require('url');
 const achievementsJS = require(path.join(__dirname, '../parser/achievements.js'));
 achievementsJS.initDebug({ isDev: app.isDev || false, userDataPath: app.getPath('userData') });
@@ -35,4 +36,16 @@ ipcMain.on('get-steam-user-list', async (event) => {
 
 ipcMain.on('fetch-icon', async (event, url, appid) => {
   await fetchIcon(url, appid).then((p) => (event.returnValue = pathToFileURL(p).href));
+});
+
+// Archive/Delete: preview what a permanent delete would remove (for the confirm dialog).
+ipcMain.handle('plan-delete-game', async (event, { appid }) => {
+  return gameManage.planDelete(appid, { appDataPath: app.getPath('userData') });
+});
+
+// Execute permanent delete: emulator save folders -> Recycle Bin (shell.trashItem),
+// AW steam_cache -> removed. Runs in main so trashItem is available.
+ipcMain.handle('delete-game-forever', async (event, { appid }) => {
+  const plan = await gameManage.planDelete(appid, { appDataPath: app.getPath('userData') });
+  return gameManage.deleteGameData(appid, { plan, trash: (p) => shell.trashItem(p) });
 });
