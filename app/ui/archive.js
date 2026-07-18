@@ -55,7 +55,7 @@
     btn.addEventListener('click', async (e) => {
       e.stopPropagation();
       e.preventDefault();
-      await archive(appid, tile.querySelector('.title')?.textContent || appid);
+      await archive(appid, tile.querySelector('.title')?.textContent || appid, tile);
     });
     // anchor to the header (over the artwork, bottom-right) to avoid the trophy/wrench/
     // dll-badge corners and the centered play button.
@@ -85,9 +85,16 @@
   }
 
   // ---- actions -----------------------------------------------------------------------
-  async function archive(appid, name) {
+  async function archive(appid, name, tileEl) {
     try {
-      D.archiveGame(appid); // reuses app.js addToBlacklist: exclusion.db + remove tile + gameList/gameElements
+      // Durable hide + keep app.js stats in sync (exclusion.db add + gameList splice). app.js's own
+      // tile removal relies on its gameElements Map, which is populated after tiles stream in and is
+      // often empty -> it silently no-ops. So we remove the exact tile ourselves, robustly.
+      D.archiveGame(appid);
+      const li =
+        (tileEl && (tileEl.closest('li') || tileEl)) ||
+        document.querySelector(`#game-list .game-box[data-appid="${appid}"]`)?.closest('li');
+      if (li && li.parentNode) li.remove();
       await refreshCount();
       toast(`Archived "${name}"`, 'ok');
     } catch (err) {
