@@ -1,0 +1,81 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const path = require('node:path');
+const fs = require('node:fs/promises');
+const os = require('node:os');
+const {
+  extractAppidFromUrl,
+  detectAppid,
+  readEmuSchema,
+  buildAwSchema,
+  createStub,
+} = require('./addGame.js');
+
+async function tmp() {
+  return fs.mkdtemp(path.join(os.tmpdir(), 'ag-'));
+}
+
+test('extractAppidFromUrl pulls the id from a store URL', () => {
+  assert.strictEqual(extractAppidFromUrl('https://store.steampowered.com/app/620/Portal_2/'), '620');
+  assert.strictEqual(extractAppidFromUrl('store.steampowered.com/app/1245620'), '1245620');
+  assert.strictEqual(extractAppidFromUrl('620'), '620'); // bare number accepted
+  assert.strictEqual(extractAppidFromUrl('not a link'), null);
+});
+
+test('detectAppid finds steam_appid.txt in steam_settings', async () => {
+  const dir = await tmp();
+  await fs.mkdir(path.join(dir, 'steam_settings'), { recursive: true });
+  await fs.writeFile(path.join(dir, 'steam_settings', 'steam_appid.txt'), '620\n');
+  assert.strictEqual(await detectAppid(dir), '620');
+});
+
+test('detectAppid falls back to top-level steam_appid.txt', async () => {
+  const dir = await tmp();
+  await fs.writeFile(path.join(dir, 'steam_appid.txt'), '1245620');
+  assert.strictEqual(await detectAppid(dir), '1245620');
+});
+
+test('detectAppid returns null when nothing identifies the game', async () => {
+  const dir = await tmp();
+  await fs.writeFile(path.join(dir, 'game.exe'), 'x');
+  assert.strictEqual(await detectAppid(dir), null);
+});
+
+test('readEmuSchema parses steam_settings/achievements.json', async () => {
+  const dir = await tmp();
+  await fs.mkdir(path.join(dir, 'steam_settings'), { recursive: true });
+  const ach = [{ name: 'ACH1', displayName: 'First', description: 'do it', hidden: 0, icon: 'a.jpg', icon_gray: 'b.jpg' }];
+  await fs.writeFile(path.join(dir, 'steam_settings', 'achievements.json'), JSON.stringify(ach));
+  const out = await readEmuSchema(dir);
+  assert.strictEqual(out.length, 1);
+  assert.strictEqual(out[0].displayName, 'First');
+});
+
+test('readEmuSchema returns null when absent', async () => {
+  assert.strictEqual(await readEmuSchema(await tmp()), null);
+});
+
+test('buildAwSchema assembles AW schema + normalizes items', () => {
+  const s = buildAwSchema({
+    appid: '620',
+    name: 'Portal 2',
+    img: { header: 'header.jpg' },
+    achievements: [{ name: 'ACH1', displayName: 'First', description: 'do it', hidden: 0, icon: 'a', icon_gray: 'b' }],
+  });
+  assert.strictEqual(s.appid, '620');
+  assert.strictEqual(s.name, 'Portal 2');
+  assert.strictEqual(s.achievement.total, 1);
+  assert.strictEqual(s.achievement.list[0].displayName, 'First');
+  assert.strictEqual(s.achievement.list[0].default_value, 0);
+  assert.strictEqual(s.achievement.list[0].icongray, 'b'); // icon_gray -> icongray
+});
+
+test('createStub writes {} and is idempotent', async () => {
+  const dir = await tmp();
+  const r1 = await createStub('620', 'Goldberg SteamEmu Saves', dir);
+  assert.strictEqual(r1.created, true);
+  const p = path.join(dir, 'Goldberg SteamEmu Saves', '620', 'achievements.json');
+  assert.strictEqual(await fs.readFile(p, 'utf8'), '{}');
+  const r2 = await createStub('620', 'Goldberg SteamEmu Saves', dir);
+  assert.strictEqual(r2.alreadyPresent, true);
+});
