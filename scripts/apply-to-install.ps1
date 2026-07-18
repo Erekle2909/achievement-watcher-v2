@@ -58,6 +58,10 @@ function Overlay($relFrom, $absTo) {
   Ok "applied: $(Split-Path -Leaf $absTo)"
 }
 
+Info "overlaying reliability fixes (ported from Achievement-Watcher-Fixed)..."
+Overlay 'app\parser\steam.js'                        (Join-Path $appDir 'parser\steam.js')
+Overlay 'app\parser\achievements.js'                 (Join-Path $appDir 'parser\achievements.js')
+
 Info "overlaying Smart Goldberg files..."
 Overlay 'watchdog\dllManager'                       (Join-Path $InstallPath 'watchdog\dllManager')
 Overlay 'watchdog\websocket.js'                      (Join-Path $InstallPath 'watchdog\websocket.js')
