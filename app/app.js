@@ -1014,3 +1014,18 @@ function getArgs(argv) {
   }
   return args([]);
 }
+
+
+// First-run wizard trigger for Smart Goldberg Utility Tool
+setTimeout(async () => {
+  try {
+    if (!window.awFirstRunWizard) return;
+    const shown = await window.awFirstRunWizard.loadFlag();
+    if (shown) return;
+    const reg = await window.awFirstRunWizard.loadRegistry();
+    const candidates = Object.entries(reg)
+      .map(([appid, g]) => ({ appid, name: g.name, dllState: g.dllState }))
+      .filter(c => ['older-goldberg','other-crack','unknown'].includes(c.dllState?.verdict));
+    if (candidates.length > 0) window.awFirstRunWizard.render(candidates);
+  } catch (e) { console.error('[firstRunWizard]', e); }
+}, 800);

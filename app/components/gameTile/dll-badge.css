@@ -1,0 +1,32 @@
+/* Positioning context is set on the tile via JS (tile.style.position='relative')
+   so we do NOT globally override .game-box layout with !important. */
+
+.dll-badge {
+  position: absolute;
+  top: 4px; left: 4px;
+  width: 22px; height: 22px; box-sizing: border-box;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font: bold 13px/1 "Segoe UI", sans-serif;
+  color: #fff; cursor: pointer; z-index: 20;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.7);
+  transition: transform 0.15s;
+  border: 2px solid #0f1117;
+  pointer-events: auto;
+}
+.dll-badge:hover { transform: scale(1.1); }
+.dll-badge.optimal   { display: none; }
+.dll-badge.older-goldberg, .dll-badge.other-crack { background: #ffcd5c; color: #2b2b2b; }
+.dll-badge.unknown   { background: #ff9a3c; }
+.dll-badge.error     { background: #ff6b6b; }
+.dll-badge .icon::before { content: "!"; }
+.dll-badge.error .icon::before { content: "\00D7"; }
+.dll-badge .tip {
+  position: absolute; top: 30px; left: 0;
+  background: #14162a; color: #e6e9f2;
+  padding: 8px 12px; border-radius: 6px;
+  white-space: nowrap; font-weight: normal; font-size: 12px;
+  opacity: 0; pointer-events: none; transition: opacity 0.12s;
+  z-index: 21;
+}
+.dll-badge:hover .tip { opacity: 1; }
