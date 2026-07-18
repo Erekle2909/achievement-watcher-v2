@@ -34,14 +34,23 @@ data-cache file at **`%APPDATA%\Achievement Watcher\steam_cache\data\<appid>.db`
 (`Goldberg SteamEmu Saves\<appid>`, `GSE Saves\<appid>`, …, `steam.js:68-79`). Either makes a
 game show; with `hideZero=false` (already the user's config) a 0-unlock game renders at 0%.
 
-**Chosen mechanism: create an empty emulator-save stub** —
-`%APPDATA%\<emuPath>\<appid>\achievements.json` = `{}` — where `<emuPath>` is chosen by
-detecting the DLL type in the game folder (GSE → `GSE Saves`, else `Goldberg SteamEmu Saves`).
-Rationale: it runs AW's *normal* pipeline (discover → enrich → cache), so schema fetch and the
-`steam_cache` files are written by AW itself in the correct format (no hand-crafting AW's
-internal `.db`), and the stub sits where a Goldberg game will actually write, so live tracking
-"just works" once the user plays. AW merges by App ID, so a game that later writes to a
-different emu path still reconciles.
+**Chosen mechanism (validated live): seed the schema + create a save stub.**
+1. **Seed the schema** at `%APPDATA%\Achievement Watcher\steam_cache\schema\<lang>\<appid>.db`
+   with `achievement.total > 0`. **The achievement list comes from the game's own
+   `steam_settings/achievements.json`** (every Goldberg/GSE-cracked game ships it; its fields
+   `{name, displayName, description, hidden, icon, icongray}` are already AW's format). The game
+   **name + artwork (`img`)** come from AW's online fetch, which *does* work — folder basename as
+   fallback if offline.
+2. **Create an empty save stub** `%APPDATA%\<emuPath>\<appid>\achievements.json` = `{}` so
+   `steam.scan()` discovers the App ID (and so live tracking works once the game is played);
+   `<emuPath>` = `GSE Saves` if the folder's DLL is GSE, else `Goldberg SteamEmu Saves`.
+3. Refresh → `discover()` finds the stub, reads the seeded schema (`total > 0`), renders at 0%.
+
+**Why not just an empty stub + let AW fetch the schema:** live-tested and rejected — AW's keyless
+online fetch currently returns **0 achievements** for fresh App IDs (verified with Portal 2 #620
+and Elden Ring #1245620, both `total:0`), so an empty stub yields a 0-achievement game that
+`makeList` filters out (`total > 0` gate, `achievements.js:406`). Injecting a real schema (from
+`steam_settings`) + the stub was verified to render the game at 0% (Portal 2 test).
 
 ## Architecture — units
 
@@ -52,10 +61,17 @@ different emu path still reconciles.
   (`AppId=`), then a numeric folder name. Returns the first App ID found, or null.
 - `detectEmu(folder, {fsx})` → `'gse' | 'goldberg'` by inspecting the bundled `steam_api(64).dll`
   ProductName/InternalName if resolvable (GSE Client → 'gse'); default `'goldberg'`.
-- `planAddGame(folder, {fsx})` → `{ appid, name, emuPath, gameExe }` (name = folder basename
-  until schema loads; gameExe = largest/most-likely .exe for the DLL registry).
+- `readEmuSchema(folder)` → parse `steam_settings/achievements.json` (search folder + 1-2 levels)
+  → array of achievements, or null if absent/invalid.
+- `buildAwSchema({appid, name, img, achievements})` → assemble AW's schema object
+  (`{name, appid, binary:null, img, achievement:{total, list}}`); each list item normalized to
+  `{name, default_value:0, displayName, hidden, description, icon, icongray}`.
+- `planAddGame(folder, {fsx})` → `{ appid, name, achievements, emuPath, gameExe }` (name = folder
+  basename until the online name/art fills in; gameExe = largest .exe for the DLL registry).
 - `createStub(appid, emuPath, appDataPath, {fsx})` → write `<appDataPath>\<emuPath>\<appid>\
   achievements.json` = `{}` if absent; returns `{created, path, alreadyPresent}`.
+- `writeSchemaCache(appid, lang, awSchema, appDataPath, {fsx})` → write
+  `steam_cache/schema/<lang>/<appid>.db`.
 
 **2. `app/electron/ipc.js`** *(edit)*
 - `pick-game-path` → `dialog.showOpenDialog` (properties: openFile+openDirectory; filter *.exe);
