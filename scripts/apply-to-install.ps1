@@ -45,17 +45,26 @@ if (-not (Test-Path $appDir)) {
   Ok "unpacked to resources\app (original preserved as app.asar.original)"
 }
 
-# 3. overlay helper: back up then copy
+# 3. overlay helper: back up then copy. For a directory source we copy its *contents*
+#    into the destination (merge) -- copying the dir itself onto an existing dir nests it.
 function Overlay($relFrom, $absTo) {
   $from = Join-Path $RepoRoot $relFrom
   if (-not (Test-Path $from)) { throw "repo file missing: $relFrom" }
-  if (Test-Path $absTo) {
-    $bak = "$absTo.pre-sg-$stamp.bak"
-    if ((Get-Item $from).PSIsContainer) { } else { Copy-Item $absTo $bak -ErrorAction SilentlyContinue }
+  if ((Get-Item $from).PSIsContainer) {
+    New-Item -ItemType Directory -Force -Path $absTo | Out-Null
+    Copy-Item -Path (Join-Path $from '*') -Destination $absTo -Recurse -Force
+  } else {
+    if (Test-Path $absTo) { Copy-Item $absTo "$absTo.pre-sg-$stamp.bak" -ErrorAction SilentlyContinue }
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $absTo) | Out-Null
+    Copy-Item $from $absTo -Force
   }
-  New-Item -ItemType Directory -Force -Path (Split-Path -Parent $absTo) | Out-Null
-  Copy-Item $from $absTo -Recurse -Force
   Ok "applied: $(Split-Path -Leaf $absTo)"
+}
+
+# write UTF-8 WITHOUT BOM (PowerShell 5.1 Set-Content -Encoding UTF8 emits a BOM, which
+# the runtime's plain JSON.parse in dllManager/bank.js chokes on).
+function WriteJsonNoBom($path, $obj) {
+  [System.IO.File]::WriteAllText($path, ($obj | ConvertTo-Json -Depth 10), (New-Object System.Text.UTF8Encoding($false)))
 }
 
 Info "overlaying reliability fixes (ported from Achievement-Watcher-Fixed)..."
@@ -84,7 +93,7 @@ foreach ($d in $seed.dlls) {
   $d.local_path = Join-Path $resources ("dll-bank\" + $dir)
 }
 if (-not (Test-Path $bankFile)) {
-  ($seed | ConvertTo-Json -Depth 10) | Set-Content $bankFile -Encoding UTF8
+  WriteJsonNoBom $bankFile $seed
   Ok "seeded dll-bank.json (active: $($seed.active))"
 } else {
   # merge: add bundled entries the user doesn't have yet + refresh local_paths; keep THEIR active choice
@@ -97,7 +106,7 @@ if (-not (Test-Path $bankFile)) {
     else { foreach ($e in $dllList) { if ($e.id -eq $d.id) { $e.local_path = $d.local_path } } }
   }
   $bank.dlls = $dllList
-  ($bank | ConvertTo-Json -Depth 10) | Set-Content $bankFile -Encoding UTF8
+  WriteJsonNoBom $bankFile $bank
   Ok "merged dll-bank.json (+$added new build(s); kept your active: $($bank.active))"
 }
 
