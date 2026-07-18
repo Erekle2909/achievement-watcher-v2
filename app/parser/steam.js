@@ -499,11 +499,16 @@ async function getSteamDataFromSRV(appID, lang) {
     type: 'common',
     lang: langObj,
   });
-  const achievements = result.isGame ? (await ipcRenderer.invoke('get-steam-data', { appid: appID, type: 'steamhunters' })).achievements : [];
-  const translatedAchievements =
-    !result.isGame || lang == 'english' || !result.translated
-      ? []
-      : (await ipcRenderer.invoke('get-steam-data', { appid: appID, type: 'steamcommunity', lang: langObj })).achievements;
+  // FIX (fork): guard against an empty/failed steamhunters/steamcommunity response so an
+  // obscure title (blank hidden-achievement descriptions, no steamhunters entry) still
+  // loads instead of throwing "'.achievements' of undefined" and vanishing from the list.
+  const shResp = result.isGame ? await ipcRenderer.invoke('get-steam-data', { appid: appID, type: 'steamhunters' }) : null;
+  const achievements = shResp && Array.isArray(shResp.achievements) ? shResp.achievements : [];
+  let translatedAchievements = [];
+  if (result.isGame && lang != 'english' && result.translated) {
+    const tResp = await ipcRenderer.invoke('get-steam-data', { appid: appID, type: 'steamcommunity', lang: langObj });
+    translatedAchievements = tResp && Array.isArray(tResp.achievements) ? tResp.achievements : [];
+  }
 
   for (let ach of translatedAchievements) {
     let match = achievements.find((a) => a.icon === ach.img || a.icongray === ach.img);
@@ -718,12 +723,18 @@ async function GetMissingData(data) {
       data.img.icon = data.img.icon || updatedImgs.icon;
     }
     if (data.achievement.list.some((ac) => !ac.description || ac.description === '')) {
-      updated = true;
-      const missing = data.achievement.list.filter((ac) => !ac.description || ac.description === '');
       updatedDesc = await ipcRenderer.invoke('get-steam-data', { appid: data.appid, type: 'steamhunters' });
-      const map = new Map(updatedDesc.achievements.map((item) => [item.name, item.description]));
-      for (let ach of data.achievement.list) {
-        if (!ach.description && (map.has(ach.displayName) || map.has(ach.name))) ach.description = map.get(ach.displayName) || map.get(ach.name);
+      // FIX (fork): guard against an empty/failed steamhunters response. Steam legitimately
+      // leaves hidden-achievement descriptions blank; for obscure titles steamhunters can
+      // return undefined, and updatedDesc.achievements.map(...) then threw -- dropping the
+      // whole game from the list. Only merge when we actually got an array back.
+      const supplemental = updatedDesc && Array.isArray(updatedDesc.achievements) ? updatedDesc.achievements : [];
+      if (supplemental.length) {
+        updated = true;
+        const map = new Map(supplemental.map((item) => [item.name, item.description]));
+        for (let ach of data.achievement.list) {
+          if (!ach.description && (map.has(ach.displayName) || map.has(ach.name))) ach.description = map.get(ach.displayName) || map.get(ach.name);
+        }
       }
     }
     //TODO: check for missing achievement icons
