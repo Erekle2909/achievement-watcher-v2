@@ -51,7 +51,7 @@
     const btn = document.createElement('div');
     btn.className = 'archive-btn';
     btn.title = 'Archive (hide, reversible)';
-    btn.innerHTML = '<i class="fas fa-box-archive"></i>';
+    btn.innerHTML = '<i class="fas fa-archive"></i><span>Archive</span>';
     btn.addEventListener('click', async (e) => {
       e.stopPropagation();
       e.preventDefault();
@@ -115,7 +115,7 @@
     overlay.innerHTML = `
       <div class="ap-window">
         <div class="ap-head">
-          <span><i class="fas fa-box-archive"></i> Archived games</span>
+          <span><i class="fas fa-archive"></i> Archived games</span>
           <div class="ap-close" title="Close"><i class="fas fa-times"></i></div>
         </div>
         <div class="ap-body"><div class="ap-loading"><i class="fas fa-spinner fa-spin"></i></div></div>
@@ -155,7 +155,7 @@
           <div class="ap-name">${escapeHtml(name)}<span class="ap-appid">#${appid}</span></div>
         </div>
         <div class="ap-actions">
-          <button class="ap-restore"><i class="fas fa-rotate-left"></i> Restore</button>
+          <button class="ap-restore"><i class="fas fa-undo"></i> Restore</button>
           <button class="ap-delete"><i class="fas fa-trash"></i> Delete forever</button>
         </div>`;
       row.querySelector('.ap-restore').addEventListener('click', () => restore(appid, row));
@@ -190,7 +190,7 @@
     modal.id = 'archive-delete-confirm';
     modal.innerHTML = `
       <div class="dc-window">
-        <div class="dc-head"><i class="fas fa-triangle-exclamation"></i> Delete "${escapeHtml(name)}" forever?</div>
+        <div class="dc-head"><i class="fas fa-exclamation-triangle"></i> Delete "${escapeHtml(name)}" forever?</div>
         <div class="dc-body">
           <p>These will be removed. The save folder(s) go to the <b>Recycle Bin</b> (recoverable until you empty it); AW's cached data is cleared.</p>
           <div class="dc-list">

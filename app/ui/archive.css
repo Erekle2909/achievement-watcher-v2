@@ -6,22 +6,27 @@
   position: absolute;
   right: 6px;
   bottom: 6px;
-  width: 26px;
   height: 26px;
   display: flex;
   align-items: center;
-  justify-content: center;
-  border-radius: 5px;
-  background: rgba(16, 24, 32, 0.82);
-  color: #c7d5e0;
-  font-size: 12px;
+  gap: 6px;
+  padding: 0 10px;
+  border-radius: 13px;
+  background: rgba(11, 18, 26, 0.9);
+  color: #dfe8f0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
   cursor: pointer;
   opacity: 0;
   transform: translateY(4px);
   transition: opacity 0.14s ease, transform 0.14s ease, background 0.14s ease, color 0.14s ease;
   z-index: 7;
   pointer-events: none;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
 }
+.game-box .header .archive-btn i { font-size: 12px; }
+.game-box .header .archive-btn span { line-height: 1; white-space: nowrap; }
 .game-box:hover .header .archive-btn { opacity: 1; transform: translateY(0); pointer-events: auto; }
 .game-box .header .archive-btn:hover { background: #66c0f4; color: #0b1a26; }
 
