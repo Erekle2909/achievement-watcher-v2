@@ -34,14 +34,17 @@ files:
   - '!watchdog/_wip_/**'
   - '!watchdog/patches/**'
   - '!presets/**'
+  - '!**/*.test.js'
+  - '!parser/fixtures/**'
 
 extraFiles:
   - from: ../watchdog
     to: ./watchdog
     filter:
       - '**/*'
-      - '!watchdog/_wip_/**'
-      - '!watchdog/patches/**'
+      - '!_wip_/**'
+      - '!patches/**'
+      - '!dllManager/test/**'
 
   - from: ../node
     to: ./node

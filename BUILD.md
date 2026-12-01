@@ -51,25 +51,21 @@ the official `SHASUMS256.txt`, and puts `node.exe` in `node/`. The setup step
 - **Python 3.x** + **VS C++ Build Tools** (node-gyp) for native modules.
 - electron-builder downloads Electron 12.2.3 and NSIS on first run.
 
-## Known blockers (must fix before a clean build)
+## Build status
 
-1. **`../obs` extraFiles has no source.** `app/electron-builder.yml` lists
-   `from: ../obs` (and `../obs/config/...`) but no `obs/` folder exists in the repo or
-   in the shipped release — the app runs fine without it. **Fix:** delete the obs
-   `extraFiles` entries (the `- from: ../obs ...` blocks) before building, or drop a real
-   OBS-portable bundle at repo-root `obs/` if you want the video-souvenir feature.
+`npm run build` produces a working `app/dist/Achievement.Watcher.Setup.<version>.exe`
+(~150 MB); the unpacked app in `app/dist/win-unpacked` starts with its watchdog.
 
-2. **Native modules.** Solved by `npm run setup` (see "Running from source"): the app's
-   natives are N-API prebuilds; the watchdog's are compiled for the bundled Node.
-
-3. **Smart Goldberg DLL bank.** Solved: `electron-builder.yml` ships `resources/dll-bank`
-   to `<install>/resources/dll-bank`, and the watchdog resolves bundled DLLs relative to its
-   own folder (`watchdog/dllManager/bundle.js`), merging the shipped seed into the user's
-   `dll-bank.json` on load. No machine-specific paths are needed.
-
-4. **Version/branding.** Bump `app/package.json` `version` (e.g. `2.0.32-sg.1`) before a
-   release. The update channel (`config.update`, `publish`) already points at
-   `Erekle2909/achievement-watcher-v2`, so builds no longer pull darktakayanagi's updates.
+- **OBS:** the `../obs` extraFiles have no source in the repo; electron-builder logs
+  "file source doesn't exist" and skips them. Only video souvenirs need OBS; drop an
+  OBS-portable bundle at repo-root `obs/` to ship it.
+- **DLL bank:** shipped to `<install>/resources/dll-bank` and resolved by the watchdog
+  relative to its own folder (`watchdog/dllManager/bundle.js`); the shipped seed is merged
+  into the user's `dll-bank.json` on load.
+- **Version:** `app/package.json` is still `2.0.32`. Bump it above the installed version
+  (e.g. `2.0.33`) before publishing, or the updater will not offer it. A prerelease suffix
+  such as `2.0.32-sg.1` sorts *below* `2.0.32` in semver.
+- **Signing:** the installer is unsigned, so SmartScreen warns on first run.
 
 ## If the NSIS build fights you
 
