@@ -1,6 +1,6 @@
 {
   "name": "achievement-watcher-smart-goldberg",
-  "version": "2.0.32-sg.1",
+  "version": "2.0.33",
   "private": true,
   "description": "Achievement Watcher (darktakayanagi 2.0.32 release, reconstructed) + Smart Goldberg in-app DLL manager",
   "license": "LGPL-3.0-only",
