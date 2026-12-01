@@ -1146,6 +1146,7 @@ function searchForSteamAppId(info = { name: '' }) {
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
+      sandbox: false, // preloads require() app modules; Electron 20+ sandboxes by default
       backgroundThrottling: false,
     },
   });
@@ -1259,6 +1260,7 @@ async function createMainWindow(show = true) {
     }
     //getSteamData({ appid: 2321470, type: 'user' });
     MainWin = new BrowserWindow(options);
+    remote.enable(MainWin.webContents); // @electron/remote v2: opt-in per window
 
     //Frameless
     if (options.frame === false) MainWin.isFrameless = true;
@@ -1408,6 +1410,7 @@ async function createOverlayWindow(info) {
         preload: path.join(__dirname, '../overlayPreload.js'),
         additionalArguments: [`--isDev=${app.isDev ? 'true' : 'false'}`, `--userDataPath=${userData}`],
         contextIsolation: true,
+        sandbox: false, // preloads require() app modules; Electron 20+ sandboxes by default
         nodeIntegration: false,
         devTools: manifest.config.debug || false,
         backgroundThrottling: false,
@@ -1540,6 +1543,7 @@ async function initNotificationWindow(reset = false) {
       preload: path.join(__dirname, '../overlayPreload.js'),
       additionalArguments: [`--isDev=${app.isDev ? 'true' : 'false'}`, `--userDataPath=${userData}`],
       contextIsolation: true,
+      sandbox: false, // preloads require() app modules; Electron 20+ sandboxes by default
       nodeIntegration: false,
       backgroundThrottling: false,
     },
@@ -1645,6 +1649,7 @@ async function createPlaytimeWindow(info) {
         preload: path.join(__dirname, '../overlayPreload.js'),
         additionalArguments: [`--isDev=${app.isDev ? 'true' : 'false'}`, `--userDataPath=${userData}`],
         contextIsolation: true,
+        sandbox: false, // preloads require() app modules; Electron 20+ sandboxes by default
         nodeIntegration: false,
         backgroundThrottling: false,
       },
@@ -1727,6 +1732,7 @@ async function createProgressWindow(info) {
         preload: path.join(__dirname, '../overlayPreload.js'),
         additionalArguments: [`--isDev=${app.isDev ? 'true' : 'false'}`, `--userDataPath=${userData}`],
         contextIsolation: true,
+        sandbox: false, // preloads require() app modules; Electron 20+ sandboxes by default
         nodeIntegration: false,
         backgroundThrottling: false,
       },
