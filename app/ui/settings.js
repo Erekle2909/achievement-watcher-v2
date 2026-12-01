@@ -195,6 +195,16 @@ let holdingKeysCheck = null;
       $('#durationValue').text($(this).val());
     });
 
+    // Esc closes the top-most layer: settings, then game config, then the game page.
+    // Not while the overlay hotkey is being recorded (Esc may be part of the combo).
+    $(document).on('keydown', function (e) {
+      if (e.key !== 'Escape' || listeningHotkey) return;
+      if ($('#settings .box').is(':visible')) $('#btn-settings-cancel').trigger('click');
+      else if ($('#game-config .box').is(':visible')) $('#btn-game-config-cancel').trigger('click');
+      else if ($('#achievement').is(':visible') && !$('.first-run-wizard-backdrop, #addgame-appid-modal').length)
+        $('#btn-previous').trigger('click');
+    });
+
     // theme: preview live while the dialog is open; Save persists it, Cancel reverts
     $('#appTheme').on('change', function () {
       app.applyTheme($(this).val());

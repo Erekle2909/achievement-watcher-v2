@@ -113,6 +113,15 @@ Overlay 'app\locale\loader.js'                       (Join-Path $appDir 'locale\
 Overlay 'app\locale\lang\english.json'               (Join-Path $appDir 'locale\lang\english.json')
 Overlay 'app\presets\Liquid Glass'                   (Join-Path $resources 'userData\Presets\Liquid Glass')
 
+Info "overlaying motion system + UX fixes..."
+Overlay 'app\resources\css\motion.css'               (Join-Path $appDir 'resources\css\motion.css')
+Overlay 'app\ui\motion.js'                           (Join-Path $appDir 'ui\motion.js')
+Overlay 'app\ui\game.js'                             (Join-Path $appDir 'ui\game.js')
+# in-game toast presets: backdrop-filter removed (GPU/FPS cost over a running game)
+Overlay 'app\presets\Modern'                         (Join-Path $resources 'userData\Presets\Modern')
+Overlay 'app\presets\Neon Future'                    (Join-Path $resources 'userData\Presets\Neon Future')
+Overlay 'app\presets\Smooth Pop'                     (Join-Path $resources 'userData\Presets\Smooth Pop')
+
 # 4. seed / merge the DLL bank with local_paths that resolve on THIS machine
 $cfgDir = Join-Path $env:APPDATA 'Achievement Watcher\cfg'
 New-Item -ItemType Directory -Force -Path $cfgDir | Out-Null

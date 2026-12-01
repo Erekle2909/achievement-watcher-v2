@@ -12,13 +12,14 @@
   list of hundreds of achievements still scrolls smoothly on Chromium 89.
   The in-game toast/overlay windows never use backdrop-filter (FPS cost).
 
-  Contrast (WCAG 2.1) is measured for the worst case, a pure white game art
-  behind an achievement row: white art -> brightness(.7) -> 20% black wash
-  -> row tint rgba(16,13,10,.72) = about #34312F effective background:
-    --aw-text   #F7F7F7  12.0:1
-    --aw-text-2 #CFC8BE   7.8:1
-    --aw-text-3 #A39B90   4.7:1  (AA normal text)
-    --aw-gold   #FFB22C   7.2:1
+  Contrast (WCAG 2.1) is measured for the worst case, a pure white game art:
+  white art -> brightness(.7) -> 50% black wash = #595959 behind the page
+  title, section headers and sort icons; a row adds tint rgba(16,13,10,.72):
+    title/headers  #F7F7F7 on #595959   6.5:1
+    row --aw-text   #F7F7F7  14.7:1
+    row --aw-text-3 #A39B90   5.7:1  (AA normal text)
+    row --aw-gold   #FFB22C   8.8:1
+  The gold "All Games" button sits on its own dark base (about 8:1).
 */
 html[data-theme='liquid-glass'] {
   --lg-tint: 16, 13, 10;
@@ -104,7 +105,7 @@ html[data-theme='liquid-glass'] #search-bar-float input[type='search'] {
 
 /* ---------- achievement page: frosted art + glass rows ---------- */
 html[data-theme='liquid-glass'] #achievement::before {
-  background: linear-gradient(180deg, rgba(0, 0, 0, 0.2) 0%, rgba(0, 0, 0, 0.5) 100%);
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.5) 0%, rgba(0, 0, 0, 0.6) 100%);
   backdrop-filter: blur(30px) saturate(1.6) brightness(0.7);
 }
 html[data-theme='liquid-glass'] #achievement::-webkit-scrollbar-track {

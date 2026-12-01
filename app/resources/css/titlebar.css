@@ -1,3 +1,10 @@
+/* the status line used the browser default serif; match the app UI font */
+:host,
+.sf-indicator,
+#start-watchdog {
+  font-family: 'Segoe UI', 'Open-Sans', sans-serif;
+  font-size: 12px;
+}
 .sf-indicator {
   --sf-indicator-size: 8px;
   --sf-indicator-green: var(--aw-success, #0bbf0b);

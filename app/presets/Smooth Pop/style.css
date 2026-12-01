@@ -13,9 +13,8 @@
   width: 340px;
   box-sizing: border-box;
   padding: 16px 20px;
-  background: rgba(30, 30, 30, 0.9);
+  background: rgba(30, 30, 30, 0.95);
   border-radius: var(--roundness);
-  backdrop-filter: blur(8px);
   transform: translateY(var(--slide-distance)) scale(0);
   transform-origin: center center;
   opacity: 0;

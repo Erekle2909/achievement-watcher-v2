@@ -2,7 +2,7 @@
   --primary-color: #007bff;
   --secondary-color: #6c757d;
   --success-color: #28a745;
-  --background-color: rgba(33, 37, 41, 0.85);
+  --background-color: rgba(33, 37, 41, 0.94);
   --text-color: #f8f9fa;
   --border-radius: 12px;
   --shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
@@ -14,9 +14,7 @@
   position: relative;
   width: 380px;
   max-width: 100%;
-  background: rgba(33, 37, 41, 0.85);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: rgba(33, 37, 41, 0.94);
   border-radius: var(--border-radius);
   box-shadow: var(--shadow);
   overflow: hidden;

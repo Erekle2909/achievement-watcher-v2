@@ -2,7 +2,7 @@
   --primary-color: #00ffaa;
   --secondary-color: #ff00ff;
   --accent-color: #00ccff;
-  --background-color: rgba(10, 12, 20, 0.85);
+  --background-color: rgba(10, 12, 20, 0.94); /* opaque enough without backdrop-filter (in-game FPS) */
   --text-color: #ffffff;
   --border-radius: 12px;
   --shadow: 0 0 20px rgba(0, 255, 170, 0.5);
@@ -16,8 +16,6 @@
   width: 380px;
   max-width: 100%;
   background: var(--background-color);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
   border-radius: var(--border-radius);
   overflow: hidden;
   opacity: 0;
