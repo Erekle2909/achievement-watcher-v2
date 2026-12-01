@@ -1,5 +1,27 @@
 > For changes before v2.0, see the original Achievement Watcher repository: https://github.com/xan105/Achievement-Watcher
 
+## [2.1.0] - 2026-12-01
+
+### Added
+- Themes: Black & Gold (default), Liquid Glass and Classic, with a switcher
+  in Settings, plus matching notification presets and a motion system.
+- Video souvenirs set themselves up: Achievement Watcher's own OBS gets an
+  "AW" profile (replay buffer, your encoder) and an "AW" scene that records
+  the primary monitor with the game on top.
+
+### Changed
+- Electron 12 → 45 (Chromium and security updates), sharp 0.35,
+  electron-builder 26.
+- Video souvenirs need OBS Studio (184 MB download). It is downloaded only
+  after you agree in Settings; turning the option off offers to delete it.
+- Our OBS is a separate portable copy on its own port and password: an OBS
+  you installed yourself is never touched or closed.
+
+### Fixed
+- Notification, playtime and progress windows open for games that are not
+  cached yet.
+- OBS no longer asks to update on every start.
+- Video souvenirs were black (no monitor was picked).
 ## [2.0.33] - 2026-12-01
 
 First release of this fork (darktakayanagi 2.0.32 + Smart Goldberg).
