@@ -168,11 +168,11 @@ module.exports.saveGameToCache = async (info, lang) => {
   cfg.appid = info.appid;
   switch (info.source) {
     case 'gog':
-      gog.saveGameToCache(cfg);
+      await gog.saveGameToCache(cfg);
       break;
     case 'steam':
     default:
-      steam.saveGameToCache(cfg);
+      await steam.saveGameToCache(cfg);
       break;
   }
 };

@@ -417,6 +417,16 @@ async function getSteamData(request) {
       }
     }
     if (type === 'steamhunters') {
+      // Steam's own community page first: keyless, no browser, and steamhunters.com
+      // is behind a Cloudflare challenge. steamhunters stays as the fallback.
+      const requested = request.lang && (typeof request.lang === 'string' ? request.lang : request.lang.api);
+      const schemaLang = requested || configJS?.achievement?.lang || 'english';
+      try {
+        const achievements = await require('../parser/steamCommunitySchema.js').fetchAchievements(appid, schemaLang);
+        return { appid, achievements };
+      } catch (err) {
+        debug.log(`[${appid}] Steam community schema failed (${err.message}), trying steamhunters`);
+      }
       const huntersunlock = await currentlyscraping.steamhunters.lock();
       try {
         let info = { appid };
@@ -432,7 +442,7 @@ async function getSteamData(request) {
     try {
       await clientLogOn();
       const storeURL = `https://store.steampowered.com/api/appdetails?appids=${appid}&cc=us&l=en`;
-      const json = await Promise.race([
+      const json = await Promise.any([ // first source that succeeds; a failing puppeteer must not win the race
         (async () => {
           const headers = {
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/111.0.0.0 Safari/537.36',
@@ -555,9 +565,14 @@ async function getCachedData(info) {
           getSteamData({ appid: info.appid, type: 'steamhunters' }),
           getSteamData({ appid: info.appid, type: 'common' }),
         ]);
-        game = com;
-        game.achievement = data.achievements;
-        await achievementsJS.saveGameToCache({ appid: info.appid, source: info.source, game }, configJS.achievement.lang);
+        // saveGameToCache expects `achievements` and stores the normalized shape
+        // ({ img: {...}, achievement: { total, list } }) that the windows read,
+        // so read the game back from the cache instead of using the raw objects.
+        await achievementsJS.saveGameToCache(
+          { appid: info.appid, source: info.source, game: { ...com, achievements: data.achievements || [] } },
+          configJS.achievement.lang
+        );
+        game = await achievementsJS.getGameFromCache(info.appid, info.source, configJS);
     }
     await closePuppeteer();
   }
@@ -876,7 +891,7 @@ async function stylizeBackground(imageUrl, appid, source = 'steam') {
 
     const processedBuffer = await sharp(buffer)
       .blur(5)
-      .modulate({ saturarion: 0.5 })
+      .modulate({ saturation: 0.5 })
       .composite([
         {
           input: Buffer.from(
