@@ -47,6 +47,11 @@ extraFiles:
       - '!dllManager/test/**'
       - '!*.test.js'
 
+  # electron-builder 26 always drops a top-level node_modules from a copied
+  # folder, so the watchdog's dependencies are copied as their own entry.
+  - from: ../watchdog/node_modules
+    to: ./watchdog/node_modules
+
   - from: ../node
     to: ./node
 
