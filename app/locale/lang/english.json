@@ -163,7 +163,7 @@
         },
         "video": {
           "name": "Video souvenir",
-          "description": "Record a short video when you unlock an achievement using the hardware encoder of your GPU"
+          "description": "Record a short video with your GPU encoder. Needs OBS Studio, downloaded on first use (184 MB)"
         },
         "overwrite": {
           "name": "Overwrite if existing file"

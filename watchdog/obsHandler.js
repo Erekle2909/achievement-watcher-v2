@@ -184,7 +184,13 @@ async function recordGame(game) {
 
 async function enableObs(state = true) {
   isEnabled = state;
-  await downloadAndExtract();
+  if (!state) return; // only fetch OBS (~184 MB download) when video souvenirs are on
+  try {
+    await downloadAndExtract();
+  } catch (err) {
+    isEnabled = false;
+    debug.error(`Video souvenir disabled: could not download OBS Studio (${err.message})`);
+  }
 }
 
 function getFolderSize(folderPath) {
@@ -250,6 +256,7 @@ async function startObs(kill = false) {
       shell: false,
       windowsHide: true,
     });
+    obs.on('error', (err) => debug.error(`Could not start OBS Studio: ${err.message}`));
     obs.unref(); // Let it run independently
     debug.log('Started OBS minimized.');
     break;

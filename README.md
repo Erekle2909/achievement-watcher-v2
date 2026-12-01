@@ -10,6 +10,7 @@
 - Steam API key no longer required
 - Play button to run games from within the app
 - video souvenir now captures also the moments before triggering an achievement, possible with OBS Studio (developed by the OBS Project & licensed under the GNU GPL v2. [Source code](https://github.com/obsproject/obs-studio))
+  - OBS Studio is not bundled with the installer. When you turn on *Video souvenir* in Settings, Achievement Watcher downloads the portable OBS Studio 32.0.2 from the official GitHub release (about 184 MB, 460 MB on disk, kept in `%APPDATA%\Achievement Watcher\obs`). Screenshot souvenirs do not need it.
 - Chromium Notifications (developed by [@PSerban93](https://github.com/PSerban93))
 - Support for GOG/EPIC/UPLAY games
 - Support for more Steam emus
