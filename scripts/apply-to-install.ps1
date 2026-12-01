@@ -93,6 +93,17 @@ Overlay 'app\ui\firstRunWizard.css'                  (Join-Path $appDir 'ui\firs
 Overlay 'app\ui\firstRunWizard.js'                   (Join-Path $appDir 'ui\firstRunWizard.js')
 Overlay 'resources\dll-bank'                          (Join-Path $resources 'dll-bank')
 
+Info "overlaying Black & Gold theme..."
+Overlay 'app\resources\css\theme.css'                (Join-Path $appDir 'resources\css\theme.css')
+Overlay 'app\resources\css\app.css'                  (Join-Path $appDir 'resources\css\app.css')
+Overlay 'app\resources\css\titlebar.css'             (Join-Path $appDir 'resources\css\titlebar.css')
+Overlay 'app\components\userAvatar'                  (Join-Path $appDir 'components\userAvatar')
+# notification windows and toast presets are served from resources\userData (copied to %APPDATA% on start)
+Overlay 'app\view\progress.html'                     (Join-Path $resources 'userData\view\progress.html')
+Overlay 'app\view\playtime.html'                     (Join-Path $resources 'userData\view\playtime.html')
+Overlay 'app\view\overlay.html'                      (Join-Path $resources 'userData\view\overlay.html')
+Overlay 'app\presets\Black Gold'                     (Join-Path $resources 'userData\Presets\Black Gold')
+
 # 4. seed / merge the DLL bank with local_paths that resolve on THIS machine
 $cfgDir = Join-Path $env:APPDATA 'Achievement Watcher\cfg'
 New-Item -ItemType Directory -Force -Path $cfgDir | Out-Null

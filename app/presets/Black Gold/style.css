@@ -57,7 +57,9 @@ html {
   width: 100px;
   height: auto;
   border-radius: 60%;
-  box-shadow: 0 0 0 3px #000, 0 0 0 5px var(--aw-gold), 0 0 16px rgba(255, 178, 44, 0.45);
+  /* ring drawn inside the icon box: an outer ring would be clipped by the 450x115 toast window */
+  border: 2px solid var(--aw-gold);
+  box-sizing: border-box;
   text-align: center;
   margin-top: -25px;
   margin-left: -10px;
