@@ -18,6 +18,7 @@ const optionSchema = {
     username: { default: os.userInfo().username || 'User', type: 'string' },
     skippedVersion: { default: 'none', type: 'string' },
     closeToTray: { default: true },
+    theme: { default: 'black-gold', allowed: ['black-gold', 'liquid-glass', 'classic'] },
   },
   overlay: {
     position: { default: 'right-top' },

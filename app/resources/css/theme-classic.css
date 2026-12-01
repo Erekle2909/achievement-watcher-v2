@@ -1,0 +1,57 @@
+/*
+  Classic theme (Settings > General > Theme).
+
+  The original Achievement Watcher Steam-blue palette, expressed as the same
+  tokens theme.css defines. Applied when <html data-theme="classic">. The
+  layout is the current one (gold-era borders and focus rings simply take the
+  blue accent), so this is the original colours, not a pixel copy of 2.0.32.
+
+  Contrast (WCAG 2.1, against --aw-bg-2 #1B2838):
+    --aw-text   #D9DFE4  11.1:1
+    --aw-text-2 #C6D4DF   9.9:1
+    --aw-text-3 #9BA0A5   5.7:1
+    --aw-gold   #67C1F5   7.5:1  (the accent; blue in this theme)
+    --aw-on-gold #0B1520 on #67C1F5  9.2:1
+*/
+html[data-theme='classic'] {
+  --aw-gold: #67c1f5;
+  --aw-gold-rgb: 103, 193, 245;
+  --aw-gold-hover: #8ad0f8;
+  --aw-gold-deep: #417a9b;
+  --aw-brown: #354b65;
+  --aw-brown-rgb: 53, 75, 101;
+  --aw-brown-hover: #415b79;
+  --aw-brown-deep: #24374c;
+
+  --aw-bg-0: #1b2838;
+  --aw-bg-1: #15202d;
+  --aw-bg-2: #1b2838;
+  --aw-bg-3: #27374a;
+  --aw-bg-4: #354b65;
+  --aw-bg-1-rgb: 21, 32, 45;
+
+  --aw-border: #27374a;
+  --aw-border-strong: #415b79;
+  --aw-border-gold: rgba(103, 193, 245, 0.35);
+
+  --aw-text: #d9dfe4;
+  --aw-text-rgb: 217, 223, 228;
+  --aw-text-2: #c6d4df;
+  --aw-text-3: #9ba0a5;
+  --aw-on-gold: #0b1520;
+
+  --aw-rare: #ffd900;
+  --aw-rare-rgb: 255, 217, 0;
+
+  --aw-meter: linear-gradient(to right, #4969af, #375db3);
+  --aw-meter-track: #15202d;
+  --aw-page-bg: radial-gradient(ellipse at top, #24374c 0%, #1b2838 55%, #15202d 100%);
+  --aw-glow-gold: 0 0 0 1px rgba(103, 193, 245, 0.55), 0 0 14px 2px rgba(103, 193, 245, 0.28);
+  --aw-focus: 0 0 0 2px var(--aw-bg-0), 0 0 0 4px var(--aw-gold);
+}
+
+/* the original window had no warm wash over the game art */
+html[data-theme='classic'] #achievement::before {
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.35) 0%, rgba(0, 0, 0, 0.7) 100%);
+  backdrop-filter: none;
+}

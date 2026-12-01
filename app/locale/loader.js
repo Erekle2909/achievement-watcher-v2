@@ -102,6 +102,13 @@ function translateUI(lang, locale, template) {
   selector.find("li:nth-child(8) .right select option[value='true']").text(clear(template.settings.common.enable));
   selector.find("li:nth-child(8) .right select option[value='false']").text(clear(template.settings.common.disable));
   selector.find('li:nth-child(8) .help').text(clear(template.settings.general.tray.description));
+  // Theme: only English carries these strings so far; other languages keep the English markup text
+  if (template.settings.general.theme) {
+    const theme = template.settings.general.theme;
+    selector.find('li:nth-child(9) .left span').text(clear(theme.name));
+    selector.find('li:nth-child(9) .help').text(clear(theme.description));
+    for (const value in theme.value) selector.find(`li:nth-child(9) .right select option[value='${value}']`).text(clear(theme.value[value]));
+  }
   selector = $('#options-notify-common');
   selector.prev('.title').find('span').text(clear(template.settings.notification.title.common));
   selector.find('li:nth-child(1) .left span').text(clear(template.settings.notification.option.notification.name));

@@ -104,6 +104,15 @@ Overlay 'app\view\playtime.html'                     (Join-Path $resources 'user
 Overlay 'app\view\overlay.html'                      (Join-Path $resources 'userData\view\overlay.html')
 Overlay 'app\presets\Black Gold'                     (Join-Path $resources 'userData\Presets\Black Gold')
 
+Info "overlaying theme switcher (Black & Gold / Liquid Glass / Classic)..."
+Overlay 'app\resources\css\theme-liquid-glass.css'   (Join-Path $appDir 'resources\css\theme-liquid-glass.css')
+Overlay 'app\resources\css\theme-classic.css'        (Join-Path $appDir 'resources\css\theme-classic.css')
+Overlay 'app\settings.js'                            (Join-Path $appDir 'settings.js')
+Overlay 'app\ui\settings.js'                         (Join-Path $appDir 'ui\settings.js')
+Overlay 'app\locale\loader.js'                       (Join-Path $appDir 'locale\loader.js')
+Overlay 'app\locale\lang\english.json'               (Join-Path $appDir 'locale\lang\english.json')
+Overlay 'app\presets\Liquid Glass'                   (Join-Path $resources 'userData\Presets\Liquid Glass')
+
 # 4. seed / merge the DLL bank with local_paths that resolve on THIS machine
 $cfgDir = Join-Path $env:APPDATA 'Achievement Watcher\cfg'
 New-Item -ItemType Directory -Force -Path $cfgDir | Out-Null

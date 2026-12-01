@@ -132,8 +132,14 @@ var app = {
     remote.dialog.showMessageBoxSync({ type: 'error', title: 'Unexpected Error', message: `${message}`, detail: `${err}` });
     remote.app.quit();
   },
+  // Themes are token overrides keyed on <html data-theme> (resources/css/theme*.css),
+  // so switching is instant and needs no reload.
+  applyTheme: function (theme) {
+    document.documentElement.setAttribute('data-theme', theme || 'black-gold');
+  },
   onStart: function () {
     let self = this;
+    self.applyTheme(self.config.general.theme);
 
     debug.log(`${remote.app.name} loading...`);
 

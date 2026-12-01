@@ -13,7 +13,7 @@
         --aw-gold: #ffb22c;
         --aw-gold-deep: #d98e0f;
         --aw-text: #f7f7f7;
-        --aw-surface: rgba(10, 9, 8, 0.92);
+        --aw-surface: #0a0908; /* solid: in-game windows never use backdrop-filter (GPU/FPS cost) */
         --aw-track: #2b2723;
       }
 
@@ -30,7 +30,6 @@
         border-radius: var(--roundness);
         overflow: hidden;
         background: var(--aw-surface);
-        backdrop-filter: blur(6px);
         border: 1px solid rgba(255, 178, 44, 0.45);
         box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
         color: var(--aw-text);

@@ -34,6 +34,7 @@ let holdingKeysCheck = null;
       if ($(`#closeToTray option[value="${app.config.general.closeToTray}"]`).length > 0) {
         $(`#closeToTray`).val(app.config.general.closeToTray.toString()).change();
       }
+      $('#appTheme').val(app.config.general.theme);
 
       for (let option in app.config.achievement) {
         if ($(`#option_${option} option[value="${app.config.achievement[option]}"]`).length > 0) {
@@ -194,9 +195,15 @@ let holdingKeysCheck = null;
       $('#durationValue').text($(this).val());
     });
 
+    // theme: preview live while the dialog is open; Save persists it, Cancel reverts
+    $('#appTheme').on('change', function () {
+      app.applyTheme($(this).val());
+    });
+
     $('#btn-settings-cancel, #settings .overlay').click(function () {
       let self = $(this);
       self.css('pointer-events', 'none');
+      app.applyTheme(app.config.general.theme);
       $('#settings .box').fadeOut(() => {
         $('#settings').hide();
         let elem = $('#settingNav li').first();
@@ -218,6 +225,8 @@ let holdingKeysCheck = null;
       app.config.overlay.scale = $('#scaleSlider').val();
       app.config.overlay.duration = $('#durationSlider').val();
       app.config.general.closeToTray = $('#closeToTray').val();
+      app.config.general.theme = $('#appTheme').val();
+      app.applyTheme(app.config.general.theme);
       $('#options-ui .right')
         .children('select')
         .each(function (index) {

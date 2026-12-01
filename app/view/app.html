@@ -10,6 +10,8 @@
       ;
     />
     <link rel="stylesheet" href="../resources/css/theme.css" type="text/css" />
+    <link rel="stylesheet" href="../resources/css/theme-liquid-glass.css" type="text/css" />
+    <link rel="stylesheet" href="../resources/css/theme-classic.css" type="text/css" />
     <link rel="stylesheet" href="../resources/css/normalize.css" type="text/css" />
     <link rel="stylesheet" href="../resources/css/fontawesome.css" type="text/css" />
     <link rel="stylesheet" href="../resources/css/app.css" type="text/css" />
@@ -1156,7 +1158,7 @@
                     <div class="help"><span></span></div>
                   </li>
 
-                  <li class="hasHelper">
+                  <li class="hasHelper expand">
                     <div class="left"><i class="fas fa-compress-alt"></i> <span></span></div>
                     <div class="right">
                       <div class="previous">
@@ -1171,6 +1173,25 @@
                       </div>
                     </div>
                     <div class="help"></div>
+                  </li>
+
+                  <li class="hasHelper">
+                    <div class="left"><i class="fas fa-palette"></i> <span>Theme</span></div>
+                    <div class="right">
+                      <div class="previous">
+                        <span class="arrow"><i class="fas fa-chevron-left"></i></span>
+                      </div>
+                      <!-- no "option_" prefix: the generic save loop would file it under [achievement] -->
+                      <select autocomplete="off" id="appTheme">
+                        <option value="black-gold" selected>Black &amp; Gold</option>
+                        <option value="liquid-glass">Liquid Glass</option>
+                        <option value="classic">Classic</option>
+                      </select>
+                      <div class="next">
+                        <span class="arrow"><i class="fas fa-chevron-right"></i></span>
+                      </div>
+                    </div>
+                    <div class="help">Preview is applied instantly. Save keeps it, Cancel reverts.</div>
                   </li>
                 </ul>
               </div>
