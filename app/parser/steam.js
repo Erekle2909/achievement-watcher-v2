@@ -15,6 +15,7 @@ const appPath = path.join(__dirname, '../');
 const steamID = require(path.join(appPath, 'util/steamID.js'));
 const steamLanguages = require(path.join(appPath, 'locale/steam.json'));
 const sse = require(path.join(appPath, 'parser/sse.js'));
+const communitySchema = require(path.join(appPath, 'parser/steamCommunitySchema.js'));
 const htmlParser = require('node-html-parser');
 const fs = require('fs');
 const SteamUser = require('steam-user');
@@ -222,6 +223,8 @@ module.exports.saveGameToCache = async (cfg) => {
   fs.writeFileSync(filePath, JSON.stringify(result, null, 2));
 };
 
+const EMPTY_SCHEMA_RECHECK_MS = 24 * 60 * 60 * 1000;
+
 module.exports.getGameData = async (cfg) => {
   if (!steamLanguages.some((language) => language.api === cfg.lang)) {
     throw 'Unsupported API language code';
@@ -233,16 +236,21 @@ module.exports.getGameData = async (cfg) => {
 
   try {
     result = this.getCachedData(cfg);
-    if (!result || !result.name) {
+    // An empty list cached while every keyless source was failing used to stick
+    // forever; re-check it at most once a day.
+    const emptyAndStale =
+      result && result.achievement && result.achievement.total === 0 && Date.now() - (result.checkedAt || 0) > EMPTY_SCHEMA_RECHECK_MS;
+    if (!result || !result.name || emptyAndStale) {
       if (!(await findInAppList(+cfg.appID))) throw `Error trying to load steam data for ${cfg.appID}`;
       if (cfg.key) {
         result = await getSteamData(cfg);
       } else {
         result = await getSteamDataFromSRV(cfg.appID, cfg.lang);
       }
+      if (result.achievement.total === 0) result.checkedAt = Date.now();
       needSaving = true;
     }
-    needSaving = needSaving || (await GetMissingData(result));
+    needSaving = needSaving || (await GetMissingData(result, cfg.lang));
     if (needSaving) {
       fs.mkdirSync(path.dirname(filePath), { recursive: true });
       fs.writeFileSync(filePath, JSON.stringify(result, null, 2));
@@ -491,6 +499,41 @@ async function getSteamUserStats(cfg) {
   }
 }
 
+// Keyless schema from steamcommunity.com (first-party, includes hidden descriptions).
+// Resolves to null when the page could not be read, so callers can fall back.
+async function getCommunityAchievements(appID, lang) {
+  try {
+    return await communitySchema.fetchAchievements(appID, lang);
+  } catch (err) {
+    debug.warn(`[${appID}] Steam community schema unavailable: ${err.message || err}`);
+    return null;
+  }
+}
+
+// Legacy keyless source. steamhunters.com now sits behind a Cloudflare challenge,
+// so this usually times out; it is kept only as a last resort.
+async function getSteamhuntersAchievements(appID, lang, langObj, translated) {
+  const { ipcRenderer } = require('electron');
+  // FIX (fork): guard against an empty/failed steamhunters/steamcommunity response so an
+  // obscure title (blank hidden-achievement descriptions, no steamhunters entry) still
+  // loads instead of throwing "'.achievements' of undefined" and vanishing from the list.
+  const shResp = await ipcRenderer.invoke('get-steam-data', { appid: appID, type: 'steamhunters' });
+  const achievements = shResp && Array.isArray(shResp.achievements) ? shResp.achievements : [];
+  let translatedAchievements = [];
+  if (lang != 'english' && translated) {
+    const tResp = await ipcRenderer.invoke('get-steam-data', { appid: appID, type: 'steamcommunity', lang: langObj });
+    translatedAchievements = tResp && Array.isArray(tResp.achievements) ? tResp.achievements : [];
+  }
+  for (let ach of translatedAchievements) {
+    let match = achievements.find((a) => a.icon === ach.img || a.icongray === ach.img);
+    if (match) {
+      match.description = ach.description;
+      match.displayName = ach.title;
+    }
+  }
+  return achievements;
+}
+
 async function getSteamDataFromSRV(appID, lang) {
   const langObj = steamLanguages.find((language) => language.api === lang);
   const { ipcRenderer } = require('electron');
@@ -499,23 +542,10 @@ async function getSteamDataFromSRV(appID, lang) {
     type: 'common',
     lang: langObj,
   });
-  // FIX (fork): guard against an empty/failed steamhunters/steamcommunity response so an
-  // obscure title (blank hidden-achievement descriptions, no steamhunters entry) still
-  // loads instead of throwing "'.achievements' of undefined" and vanishing from the list.
-  const shResp = result.isGame ? await ipcRenderer.invoke('get-steam-data', { appid: appID, type: 'steamhunters' }) : null;
-  const achievements = shResp && Array.isArray(shResp.achievements) ? shResp.achievements : [];
-  let translatedAchievements = [];
-  if (result.isGame && lang != 'english' && result.translated) {
-    const tResp = await ipcRenderer.invoke('get-steam-data', { appid: appID, type: 'steamcommunity', lang: langObj });
-    translatedAchievements = tResp && Array.isArray(tResp.achievements) ? tResp.achievements : [];
-  }
-
-  for (let ach of translatedAchievements) {
-    let match = achievements.find((a) => a.icon === ach.img || a.icongray === ach.img);
-    if (match) {
-      match.description = ach.description;
-      match.displayName = ach.title;
-    }
+  let achievements = [];
+  if (result.isGame) {
+    achievements = await getCommunityAchievements(appID, lang);
+    if (achievements === null) achievements = await getSteamhuntersAchievements(appID, lang, langObj, result.translated);
   }
 
   return {
@@ -709,7 +739,7 @@ async function findWorkingLink(appid, basename) {
   return null;
 }
 
-async function GetMissingData(data) {
+async function GetMissingData(data, lang = 'english') {
   let updated = false;
   try {
     const { ipcRenderer } = require('electron');
@@ -723,11 +753,12 @@ async function GetMissingData(data) {
       data.img.icon = data.img.icon || updatedImgs.icon;
     }
     if (data.achievement.list.some((ac) => !ac.description || ac.description === '')) {
-      updatedDesc = await ipcRenderer.invoke('get-steam-data', { appid: data.appid, type: 'steamhunters' });
+      updatedDesc = { achievements: await getCommunityAchievements(data.appid, lang) };
+      if (updatedDesc.achievements === null) updatedDesc = await ipcRenderer.invoke('get-steam-data', { appid: data.appid, type: 'steamhunters' });
       // FIX (fork): guard against an empty/failed steamhunters response. Steam legitimately
-      // leaves hidden-achievement descriptions blank; for obscure titles steamhunters can
-      // return undefined, and updatedDesc.achievements.map(...) then threw -- dropping the
-      // whole game from the list. Only merge when we actually got an array back.
+      // leaves hidden-achievement descriptions blank (GetSchemaForGame); for obscure titles
+      // a source can return nothing, and updatedDesc.achievements.map(...) then threw --
+      // dropping the whole game from the list. Only merge when we actually got an array back.
       const supplemental = updatedDesc && Array.isArray(updatedDesc.achievements) ? updatedDesc.achievements : [];
       if (supplemental.length) {
         updated = true;
