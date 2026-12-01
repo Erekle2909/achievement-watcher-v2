@@ -649,13 +649,13 @@ var app = {
     $('#search-bar-float input[type=search]').val('').blur().removeClass('has'); //reset
 
     $('#home').fadeOut(function () {
-      $('body').fadeIn().css('background', `url('../resources/img/ach_background.jpg')`);
+      $('body').fadeIn().css('background', 'var(--aw-page-bg)'); // theme.css
       if (game.img.background) {
         ipcRenderer
           .invoke('fetch-icon', game.img.background, game.steamappid || game.appid, game.steamappid ? 'steam' : normalizeSource(game.source))
           .then((localPath) => {
             if (game.system === 'uplay' || game.img?.overlay === true) {
-              let gradient = `linear-gradient(to bottom right, rgba(0, 47, 75, .8), rgba(35, 54, 78, 0.9))`;
+              let gradient = `linear-gradient(to bottom right, rgba(0, 0, 0, 0.82), rgba(var(--aw-brown-rgb), 0.55))`;
               $('body').fadeIn().attr('style', `background: ${gradient}, url('${localPath}')`);
             } else {
               $('body').fadeIn().css('background', `url('${localPath}')`);

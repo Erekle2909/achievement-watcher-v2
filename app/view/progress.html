@@ -11,6 +11,12 @@
         --displaytime: 5s;
         --scale: 0.95;
         --roundness: 8px;
+        /* Black & Gold tokens - mirror of resources/css/theme.css (this window loads standalone) */
+        --aw-gold: #ffb22c;
+        --aw-gold-deep: #d98e0f;
+        --aw-text: #f7f7f7;
+        --aw-surface: rgba(10, 9, 8, 0.92);
+        --aw-track: #2b2723;
       }
 
       body {
@@ -24,10 +30,13 @@
         display: flex;
         align-items: center;
         gap: 15px;
-        background: rgba(0, 0, 0, 0.75);
+        background: var(--aw-surface);
+        border: 1px solid rgba(255, 178, 44, 0.45);
+        border-left: 4px solid var(--aw-gold);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
         border-radius: var(--roundness);
         padding: 10px 20px;
-        color: white;
+        color: var(--aw-text);
         transform: scale(0) translateY(30px);
         opacity: 0;
         animation: ach-in var(--transition) ease-out forwards,
@@ -68,14 +77,14 @@
       .progress-bar {
         height: 8px;
         border-radius: 4px;
-        background: #444;
+        background: var(--aw-track);
         overflow: hidden;
         margin-top: 5px;
       }
 
       .progress-fill {
         height: 100%;
-        background-color: lime;
+        background: linear-gradient(to right, var(--aw-gold-deep), var(--aw-gold));
         transition: width 0.5s ease;
       }
     </style>

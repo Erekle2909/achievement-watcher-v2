@@ -39,6 +39,16 @@ p {
 *:focus {
   outline: none;
 }
+input:focus-visible,
+select:focus-visible,
+button:focus-visible,
+[tabindex]:focus-visible {
+  box-shadow: var(--aw-focus);
+}
+::selection {
+  background: rgba(var(--aw-gold-rgb), 0.35);
+  color: var(--aw-text);
+}
 img {
   -webkit-user-drag: none;
   user-drag: none;
@@ -54,20 +64,21 @@ body {
   width: 100vw;
   height: 100vh;
   overflow: hidden;
-  border: 1px solid #50525b;
+  border: 1px solid var(--aw-border);
   box-sizing: border-box;
-  background: #1b2838;
+  background: var(--aw-bg-0);
+  color: var(--aw-text);
   background-size: cover !important;
   background-repeat: no-repeat !important;
   background-position: center !important;
 }
 
 title-bar {
-  background: #10182194;
+  background: rgba(0, 0, 0, 0.55);
 }
 
 main {
-  color: #d9dfe4;
+  color: var(--aw-text);
   font-family: 'Raleway';
   width: 100%;
   height: calc(100% - 30px);
@@ -93,22 +104,22 @@ main {
 
 #user-info .avatar {
   background: url(../img/avatar.png);
-  background-color: #27374a;
+  background-color: var(--aw-bg-3);
   background-repeat: no-repeat !important;
   background-size: cover !important;
   background-position: center !important;
   width: 96px;
   height: 96px;
   border-radius: 50%;
-  border: solid white 2px;
+  border: solid var(--aw-gold) 2px;
   margin: 10px;
-  box-shadow: 0 4px 8px 0 rgba(0, 0, 0, 0.2), 0 6px 20px 0 rgba(0, 0, 0, 0.19);
+  box-shadow: var(--aw-shadow);
 }
 
 #user-info .avatar:hover {
   cursor: pointer;
-  box-shadow: rgba(198, 212, 223, 0.5) 0px 0px 8px 2px;
-  color: #d9dfe4;
+  box-shadow: rgba(var(--aw-gold-rgb), 0.5) 0px 0px 8px 2px;
+  color: var(--aw-text);
 }
 
 #user-info .info {
@@ -126,6 +137,10 @@ main {
 
 #user-info .info .stats {
   padding-top: 6px;
+  color: var(--aw-text-2);
+}
+#user-info .info .stats li i {
+  color: var(--aw-gold);
 }
 
 #user-info .info .stats li {
@@ -153,7 +168,8 @@ main {
   cursor: pointer;
 }
 #sort-box .sort.active {
-  text-shadow: 0px 0px 20px white;
+  color: var(--aw-gold);
+  text-shadow: 0 0 14px rgba(var(--aw-gold-rgb), 0.55);
 }
 #sort-box .percentage > i.fa-percent {
   font-size: 12px;
@@ -174,11 +190,12 @@ main {
 
 #game-list {
   padding: 20px;
-  background: #15202d;
+  background: var(--aw-bg-1);
+  border-radius: 6px 6px 0 0;
   margin: 0 auto;
   width: 91.85%;
   flex: 1;
-  border: solid #24374c 1px;
+  border: solid var(--aw-border) 1px;
   box-sizing: border-box;
   overflow-y: scroll;
   overflow-x: hidden;
@@ -189,13 +206,13 @@ main {
   width: 10px;
 }
 #game-list::-webkit-scrollbar-track {
-  background: #27374a;
+  background: var(--aw-bg-3);
 }
 #game-list::-webkit-scrollbar-thumb {
-  background: #354b65;
+  background: var(--aw-border-strong);
 }
 #game-list::-webkit-scrollbar-thumb:hover {
-  background: #415b79;
+  background: var(--aw-brown);
 }
 
 #game-list .isEmpty {
@@ -210,8 +227,8 @@ main {
   transform: translate(-50%, -50%);
   padding: 10px 20px;
   border-radius: 3px;
-  background: #1c2b3c;
-  box-shadow: 0 4px 8px 0 rgba(0, 0, 0, 0.2), 0 6px 20px 0 rgba(0, 0, 0, 0.19);
+  background: var(--aw-bg-2);
+  box-shadow: var(--aw-shadow);
 }
 
 .loading {
@@ -241,7 +258,7 @@ main {
   width: 75%; /* 50% of footer */
   min-width: 250px;
   height: 8px;
-  background: #15202d;
+  background: var(--aw-bg-1);
   border-radius: 4px;
   overflow: hidden;
   margin: 0 auto;
@@ -252,7 +269,7 @@ main {
 .loading .progressBar .meter {
   width: 0%; /* updated by JS */
   height: 100%;
-  background: linear-gradient(to right, #4969af, #375db3);
+  background: var(--aw-meter);
   border-radius: inherit;
   transition: width 0.3s linear;
   display: block;
@@ -267,8 +284,8 @@ main {
   left: 50%;
   transform: translate(-50%, -50%);
   font-size: 10px;
-  color: #dedede;
-  text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.5);
+  color: var(--aw-text);
+  text-shadow: -1px 0 0 #000, 1px 0 0 #000, 0 -1px 0 #000, 0 1px 0 #000;
   z-index: 2;
   pointer-events: none;
 }
@@ -297,18 +314,23 @@ main {
 
 #game-list .game-box {
   font-family: 'Open-Sans';
-  background: #1c2b3c;
+  background: var(--aw-bg-2);
   width: 230px;
   border-radius: 3px;
   overflow: hidden;
-  box-shadow: 0 4px 8px 0 rgba(0, 0, 0, 0.2), 0 6px 20px 0 rgba(0, 0, 0, 0.19);
+  box-shadow: var(--aw-shadow);
+  border: 1px solid var(--aw-border);
   cursor: pointer;
   transition: 0.3s all ease-in;
   position: relative;
 }
+#game-list .game-box:hover {
+  border-color: var(--aw-border-gold);
+  box-shadow: var(--aw-shadow), 0 0 18px rgba(var(--aw-gold-rgb), 0.18);
+}
 
 #game-list .game-box .header {
-  background-color: #27374a;
+  background-color: var(--aw-bg-3);
   background-size: cover !important;
   background-repeat: no-repeat !important;
   background-position: center !important;
@@ -328,11 +350,11 @@ main {
   padding: 10px !important;
   box-sizing: border-box !important;
   background-origin: content-box !important;
-  background-color: #121519 !important;
+  background-color: var(--aw-bg-0) !important;
 }
 
 #game-list ul > li .game-box:hover .header {
-  opacity: 0.5;
+  opacity: 0.6;
 }
 
 #game-list .game-box .info {
@@ -352,7 +374,7 @@ main {
 #game-list .game-box .info .progressBar {
   height: 8px;
   position: relative;
-  background: #15202d;
+  background: var(--aw-bg-1);
   padding: 5px 10px;
 }
 
@@ -363,7 +385,7 @@ main {
   position: relative;
   overflow: hidden;
   transition: 0.3s all linear;
-  background-image: linear-gradient(to bottom, #4969af, #375db3);
+  background-image: var(--aw-meter);
 }
 
 #game-list .game-box .info .progressBar:before {
@@ -374,13 +396,15 @@ main {
   transform: translate(-50%, -50%);
   left: 50%;
   display: table;
-  color: #dedede;
+  color: var(--aw-text);
   z-index: 1;
-  text-shadow: rgba(0, 0, 0, 0.5) 3px 3px 3px;
+  /* 1px dark outline keeps the label readable over the gold fill and the dark track */
+  text-shadow: -1px 0 0 #000, 1px 0 0 #000, 0 -1px 0 #000, 0 1px 0 #000, 0 0 4px rgba(0, 0, 0, 0.9);
 }
 
 #game-list .game-box .info .source {
   font-size: 12px;
+  color: var(--aw-text-2);
   padding: 6px 0 1px 0;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -396,7 +420,7 @@ main {
   background: rgba(0, 0, 0, 0.6);
   border: none;
   border-radius: 50%;
-  color: white;
+  color: var(--aw-text);
   padding: 12px 16px;
   font-size: 20px;
   cursor: pointer;
@@ -413,7 +437,7 @@ main {
   background: rgba(0, 0, 0, 0.6);
   border: none;
   border-radius: 50%;
-  color: white;
+  color: var(--aw-text);
   padding: 5px 5px;
   font-size: 15px;
   cursor: pointer;
@@ -429,7 +453,7 @@ main {
   background: rgba(0, 0, 0, 0.6);
   border: none;
   border-radius: 50%;
-  color: white;
+  color: var(--aw-text);
   padding: 5px 5px;
   font-size: 15px;
   cursor: pointer;
@@ -441,7 +465,14 @@ main {
 .game-box .header:hover .play-button,
 .game-box .header:hover .config-button,
 .game-box .header:hover .achievement-button {
-  opacity: 0.8;
+  opacity: 0.85;
+}
+.game-box .play-button:hover,
+.game-box .config-button:hover,
+.game-box .achievement-button:hover {
+  opacity: 1;
+  color: var(--aw-on-gold);
+  background: var(--aw-gold);
 }
 
 #achievement {
@@ -451,17 +482,32 @@ main {
   height: 100%;
 }
 
+/* Warm, darkened wash over the game's page art (Steam's generated page backgrounds are blue)
+   so the gold UI reads consistently. Sits under the content, above the body background. */
+#achievement::before {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.45) 0%, rgba(0, 0, 0, 0.8) 100%);
+  backdrop-filter: grayscale(0.7) sepia(0.35);
+}
+
 #achievement::-webkit-scrollbar {
   width: 10px;
 }
 #achievement::-webkit-scrollbar-track {
-  background: #27374a;
+  background: var(--aw-bg-3);
 }
 #achievement::-webkit-scrollbar-thumb {
-  background: #354b65;
+  background: var(--aw-border-strong);
 }
 #achievement::-webkit-scrollbar-thumb:hover {
-  background: #415b79;
+  background: var(--aw-brown);
 }
 
 #achievement .wrapper {
@@ -474,12 +520,12 @@ main {
 }
 
 #achievement .wrapper > .header[data-system='playstation'] .title .icon {
-  background: url(../img/playstation.png) no-repeat, #27374a !important;
+  background: url(../img/playstation.png) no-repeat, var(--aw-bg-3) !important;
   background-size: contain !important;
 }
 
 #achievement .wrapper > .header .trophy {
-  background: #15202db5;
+  background: rgba(var(--aw-bg-1-rgb), 0.88);
   padding: 10px 20px;
   border-radius: 3px;
   display: inline-block;
@@ -491,7 +537,7 @@ main {
 
 #achievement .wrapper > .header .playtime,
 #achievement .wrapper > .header .lastplayed {
-  background: #15202db5;
+  background: rgba(var(--aw-bg-1-rgb), 0.88);
   padding: 10px 20px;
   border-radius: 3px;
   display: inline-block;
@@ -522,19 +568,19 @@ main {
 }
 .trophy li.platinum i,
 .achievement .title i.fa-trophy[data-type='P'] {
-  color: #aebad0;
+  color: var(--aw-trophy-platinum);
 }
 .trophy li.gold i,
 .achievement .title i.fa-trophy[data-type='G'] {
-  color: #ffd700;
+  color: var(--aw-trophy-gold);
 }
 .trophy li.silver i,
 .achievement .title i.fa-trophy[data-type='S'] {
-  color: #acacac;
+  color: var(--aw-trophy-silver);
 }
 .trophy li.bronze i,
 .achievement .title i.fa-trophy[data-type='B'] {
-  color: #b8592b;
+  color: var(--aw-trophy-bronze);
 }
 .achievement .title i.fa-trophy {
   font-size: 12px;
@@ -560,13 +606,13 @@ main {
 }
 
 #achievement .wrapper > .header .title .icon {
-  background: #27374a;
+  background: var(--aw-bg-3);
   background-repeat: no-repeat !important;
   background-size: contain !important;
   width: 32px;
   height: 32px;
   margin: auto 0;
-  box-shadow: 0 4px 8px 0 rgba(0, 0, 0, 0.2), 0 6px 20px 0 rgba(0, 0, 0, 0.19);
+  box-shadow: var(--aw-shadow);
 }
 
 #achievement .wrapper > .header .title span {
@@ -582,7 +628,7 @@ main {
 }
 
 #achievement .wrapper > .header .stats {
-  background: #15202db5;
+  background: rgba(var(--aw-bg-1-rgb), 0.88);
   padding: 10px 20px;
   border-radius: 3px;
   display: inline-block;
@@ -601,20 +647,21 @@ main {
   border: none;
   display: inline-block;
   cursor: pointer;
-  color: #67c1f5;
-  background: rgba(103, 193, 245, 0.2);
+  color: var(--aw-gold);
+  background: rgba(var(--aw-gold-rgb), 0.14);
+  border: 1px solid var(--aw-border-gold);
   padding: 1px 16px;
   font-size: 15px;
   line-height: 30px;
   position: absolute;
   top: 25px;
   right: 0;
-  box-shadow: 0 4px 8px 0 rgba(0, 0, 0, 0.2), 0 6px 20px 0 rgba(0, 0, 0, 0.19);
+  box-shadow: var(--aw-shadow);
 }
 
 #achievement .wrapper > .header .backButton:hover {
-  color: #fff;
-  background: linear-gradient(-60deg, #417a9b 5%, #67c1f5 95%);
+  color: var(--aw-on-gold);
+  background: linear-gradient(-60deg, var(--aw-gold-deep) 5%, var(--aw-gold) 95%);
 }
 
 #achievement .achievements {
@@ -632,7 +679,7 @@ main {
 #achievement .achievements .achievement-list > .header {
   font-family: 'Open-sans-bold';
   font-size: 20px;
-  border-bottom: solid #d9dfe4 2px;
+  border-bottom: solid var(--aw-gold) 2px;
   padding-bottom: 8px;
   display: block;
   position: relative;
@@ -659,15 +706,15 @@ main {
 }
 
 #achievement .achievements .achievement-list > .header .toggle:hover {
-  background-color: rgba(255, 255, 255, 0.2);
+  background-color: rgba(var(--aw-gold-rgb), 0.16);
 }
 
 #lock > .header .title > i {
-  color: #da281b;
+  color: var(--aw-danger);
 }
 
 #unlock > .header .title > i {
-  color: #4fb553;
+  color: var(--aw-success);
 }
 
 #unlock > .header .title:after,
@@ -680,13 +727,23 @@ main {
 
 #achievement .achievement-list ul > li {
   width: 100%;
-  background: #15202db5;
-  padding: 10px 20px;
+  background: rgba(var(--aw-bg-1-rgb), 0.88);
+  border-left: 3px solid transparent;
+  border-radius: 3px;
+  padding: 10px 20px 10px 17px;
   box-sizing: border-box;
+}
+#unlock .achievement-list ul > li,
+#unlock.achievement-list ul > li {
+  border-left-color: rgba(var(--aw-gold-rgb), 0.7);
+}
+.achievement .content .description,
+.achievement .stats {
+  color: var(--aw-text-2);
 }
 
 #achievement .achievement-list ul > li.highlight {
-  box-shadow: rgb(198, 212, 223) 0px 0px 8px 2px;
+  box-shadow: var(--aw-gold) 0px 0px 8px 2px;
 }
 
 .achievement-list > .header .sort-ach {
@@ -724,7 +781,8 @@ main {
 }
 
 .achievement-list > .header .sort-ach .sort.active {
-  text-shadow: 0px 0px 20px white;
+  color: var(--aw-gold);
+  text-shadow: 0 0 14px rgba(var(--aw-gold-rgb), 0.55);
 }
 
 .achievement {
@@ -734,14 +792,14 @@ main {
 .achievement .box {
   width: 66px;
   height: 66px;
-  box-shadow: 0 4px 8px 0 rgba(0, 0, 0, 0.2), 0 6px 20px 0 rgba(0, 0, 0, 0.19);
+  box-shadow: var(--aw-shadow);
   margin: auto 0;
   position: relative;
   transition: transform 0.21s ease-in-out;
 }
 
 .achievement.rare .box {
-  box-shadow: 0px 0px 2px 1px rgba(255, 184, 78, 0.6), 0px 0px 16px 1px rgba(255, 184, 78, 0.4);
+  box-shadow: 0px 0px 2px 1px rgba(var(--aw-rare-rgb), 0.6), 0px 0px 16px 1px rgba(var(--aw-rare-rgb), 0.4);
 }
 
 .achievement.rare .box .glow {
@@ -777,15 +835,15 @@ main {
   animation-iteration-count: infinite;
   mix-blend-mode: overlay;
   background: repeating-conic-gradient(
-    rgba(255, 217, 0, 0.178) 0%,
-    rgba(255, 184, 78, 0) 6%,
-    rgba(255, 217, 0, 0.178) 10%,
-    #ffb84e 26%,
-    rgba(255, 217, 0, 0.178) 35%,
-    #ffb84e 40%,
-    rgba(255, 217, 0, 0.178) 60%,
-    #ffb84e 82%,
-    rgba(255, 217, 0, 0.178) 100%
+    rgba(var(--aw-rare-rgb), 0.18) 0%,
+    rgba(var(--aw-rare-rgb), 0) 6%,
+    rgba(var(--aw-rare-rgb), 0.18) 10%,
+    var(--aw-rare) 26%,
+    rgba(var(--aw-rare-rgb), 0.18) 35%,
+    var(--aw-rare) 40%,
+    rgba(var(--aw-rare-rgb), 0.18) 60%,
+    var(--aw-rare) 82%,
+    rgba(var(--aw-rare-rgb), 0.18) 100%
   );
 }
 
@@ -796,12 +854,12 @@ main {
 }
 
 .achievement .box .icon {
-  background-color: #253446;
+  background-color: var(--aw-bg-3);
   background-repeat: no-repeat !important;
   background-size: contain !important;
   width: 64px;
   height: 64px;
-  border: solid #2d455f 1px;
+  border: solid var(--aw-border-strong) 1px;
   position: relative;
 }
 
@@ -833,7 +891,7 @@ main {
 .achievement .progressBar {
   height: 6px;
   position: relative;
-  background: rgb(35, 53, 74);
+  background: var(--aw-meter-track);
   padding: 4px 10px;
   margin-top: 4px;
   font-family: 'Open-sans';
@@ -848,7 +906,7 @@ main {
   position: relative;
   overflow: hidden;
   transition: 0.3s all linear;
-  background-image: linear-gradient(to bottom, #4969af, #375db3);
+  background-image: var(--aw-meter);
 }
 
 .achievement .progressBar:before {
@@ -859,9 +917,9 @@ main {
   transform: translate(-50%, -50%);
   left: 50%;
   display: table;
-  color: #dedede;
+  color: var(--aw-text);
   z-index: 1;
-  text-shadow: rgba(0, 0, 0, 0.5) 3px 3px 3px;
+  text-shadow: -1px 0 0 #000, 1px 0 0 #000, 0 -1px 0 #000, 0 1px 0 #000;
 }
 
 .achievement .progressBar:after {
@@ -873,7 +931,7 @@ main {
   left: 100%;
   margin-left: 5px;
   display: table;
-  color: #dedede;
+  color: var(--aw-text);
   z-index: 1;
 }
 
@@ -898,7 +956,7 @@ main {
 }
 
 .achievement.rare .stats .community {
-  color: #ffc04ec7;
+  color: var(--aw-rare);
 }
 
 .achievement .stats .time span {
@@ -918,7 +976,7 @@ main {
 
 #hidden-disclaimer .achievement .icon {
   display: flex;
-  background: #253446;
+  background: var(--aw-bg-3);
   padding: 0 10px;
   min-width: 45px;
 }
@@ -959,19 +1017,19 @@ main {
   border: none;
   display: inline-block;
   cursor: pointer;
-  color: #67c1f5;
-  background: rgba(103, 193, 245, 0.2);
+  color: var(--aw-gold);
+  background: rgba(var(--aw-gold-rgb), 0.14);
   padding: 8px 16px;
   font-size: 15px;
   margin: 0 auto;
   height: 32px;
   box-sizing: border-box;
-  box-shadow: 0 4px 8px 0 rgba(0, 0, 0, 0.2), 0 6px 20px 0 rgba(0, 0, 0, 0.19);
+  box-shadow: var(--aw-shadow);
 }
 
 #hidden-disclaimer .show-hidden div#btn-show-hidden:hover {
-  color: #fff;
-  background: linear-gradient(-60deg, #417a9b 5%, #67c1f5 95%);
+  color: var(--aw-on-gold);
+  background: linear-gradient(-60deg, var(--aw-gold-deep) 5%, var(--aw-gold) 95%);
 }
 
 #lock .achievement .progressBar:not([data-max='0']) {
@@ -1059,7 +1117,7 @@ main {
   content: '';
   width: 100%;
   height: 100%;
-  background: rgba(0, 0, 0, 0.7);
+  background: var(--aw-scrim);
   position: absolute;
   z-index: 9;
   top: 0;
@@ -1070,15 +1128,16 @@ main {
 #settings .box,
 #game-config .box {
   width: 750px;
-  background: #1b2838;
+  background: var(--aw-bg-2);
   position: absolute;
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
   z-index: 10;
-  border-radius: 3px;
+  border-radius: 6px;
+  border: 1px solid var(--aw-border-gold);
   overflow: hidden;
-  box-shadow: 0 4px 8px 0 rgba(0, 0, 0, 0.2), 0 6px 20px 0 rgba(0, 0, 0, 0.19);
+  box-shadow: var(--aw-shadow-lg);
   display: none;
 }
 #game-config .box {
@@ -1088,7 +1147,7 @@ main {
 
 #settings .box .header,
 #game-config .box .header {
-  background: #15202d;
+  background: var(--aw-bg-1);
   padding: 10px 20px;
   width: 100%;
   box-sizing: border-box;
@@ -1096,6 +1155,11 @@ main {
   font-size: 18px;
   text-shadow: rgba(0, 0, 0, 0.5) 3px 3px 3px;
   margin: 0 auto auto auto;
+  border-bottom: 1px solid var(--aw-border-gold);
+}
+#settings .box .header i,
+#game-config .box .header i {
+  color: var(--aw-gold);
 }
 
 #settings .box .container,
@@ -1103,7 +1167,7 @@ main {
   display: flex;
   flex-direction: row;
   padding: 15px 20px;
-  background: #1f3042;
+  background: var(--aw-bg-1);
 }
 #game-config .box .container {
   padding: 5px 10px;
@@ -1120,8 +1184,20 @@ main {
   width: 125px;
 }
 
+#settingNav li {
+  color: var(--aw-text-2);
+  border-left: 3px solid transparent;
+}
+#settingNav li:hover {
+  color: var(--aw-text);
+}
+#settingNav li.active i {
+  color: var(--aw-gold);
+}
 #settingNav li.active {
-  background: #1b2838;
+  color: var(--aw-text);
+  border-left-color: var(--aw-gold);
+  background: var(--aw-bg-2);
   font-family: 'Raleway-bold';
   border-radius: 3px 0 0 3px;
   pointer-events: none !important;
@@ -1141,7 +1217,7 @@ main {
   width: 500px;
   height: 465px;
   margin: 0 auto auto 0;
-  background: #1b2838;
+  background: var(--aw-bg-2);
   padding: 10px 20px;
   border-radius: 0 3px 3px 0;
   display: none;
@@ -1157,13 +1233,13 @@ main {
   width: 10px;
 }
 #settings .box .content::-webkit-scrollbar-track {
-  background: #1f3042;
+  background: var(--aw-bg-1);
 }
 #settings .box .content::-webkit-scrollbar-thumb {
-  background: #354b65;
+  background: var(--aw-border-strong);
 }
 #settings .box .content::-webkit-scrollbar-thumb:hover {
-  background: #415b79;
+  background: var(--aw-brown);
 }
 
 #settings .box .content.active,
@@ -1205,23 +1281,31 @@ main {
   display: inline-block;
   padding: 10px 20px;
   border-radius: 3px;
-  background: #27374a;
+  background: var(--aw-gold);
+  color: var(--aw-on-gold);
+  font-family: 'Raleway-Bold';
   margin: 0 5px;
   cursor: pointer;
-  box-shadow: 0 4px 8px 0 rgba(0, 0, 0, 0.2), 0 6px 20px 0 rgba(0, 0, 0, 0.19);
+  box-shadow: var(--aw-shadow);
 }
 
 #settings .box .footer .buttons div:hover,
 #game-config .box .footer .buttons div:hover {
-  background: #384a63;
+  background: var(--aw-gold-hover);
 }
 #settings .box .footer .buttons div#btn-settings-cancel,
 #game-config .box .footer .buttons div#btn-game-config-cancel {
-  background: #bd2318;
+  background: var(--aw-brown);
+  color: var(--aw-text);
+  font-family: 'Raleway';
 }
 #settings .box .footer .buttons div#btn-settings-cancel:hover,
 #game-config .box .footer .buttons div#btn-game-config-cancel:hover {
-  background: #da281b;
+  background: var(--aw-brown-hover);
+}
+#settings .box .footer a,
+#settings .box .footer a:hover {
+  color: var(--aw-gold);
 }
 
 .arrow-list {
@@ -1261,7 +1345,7 @@ main {
 }
 .arrow-list li .right .previous:hover,
 .arrow-list li .right .next:hover {
-  background-color: rgba(255, 255, 255, 0.2);
+  background-color: rgba(var(--aw-gold-rgb), 0.16);
 }
 .arrow-list li .right .previous {
   left: 10px;
@@ -1290,7 +1374,7 @@ main {
 .arrow-list li .right select {
   display: inline-block;
   background: transparent;
-  color: #d9dfe4;
+  color: var(--aw-text);
   border: 0;
   width: 110px;
   text-align-last: center;
@@ -1298,7 +1382,12 @@ main {
 }
 
 .arrow-list li .right select option {
-  background: #1b2838;
+  background: var(--aw-bg-2);
+  color: var(--aw-text);
+}
+.arrow-list li .right .previous,
+.arrow-list li .right .next {
+  color: var(--aw-gold);
 }
 
 .arrow-list li .right select {
@@ -1329,7 +1418,7 @@ main {
   left: 36px;
   transform: translateY(100%);
   font-size: 14px;
-  color: #9ba0a5;
+  color: var(--aw-text-3);
 }
 
 #options-steam-api {
@@ -1338,7 +1427,7 @@ main {
 
 #options-steam-api .title {
   font-family: Open-sans-bold;
-  border-bottom: 1px solid white;
+  border-bottom: 1px solid var(--aw-border-gold);
   padding-bottom: 5px;
 }
 
@@ -1352,7 +1441,11 @@ main {
 }
 
 #steamwebapikey {
-  background: #d9dfe4;
+  background: var(--aw-bg-3);
+  color: var(--aw-text);
+  border: 1px solid var(--aw-border-strong);
+  border-radius: 3px;
+  padding: 3px 6px;
   font-family: 'Open-sans';
   width: 192px;
   margin-left: 5px;
@@ -1376,7 +1469,7 @@ main {
 #settings .content .title,
 #game-config .content .title {
   font-family: 'Raleway-bold';
-  border-bottom: 1px solid white;
+  border-bottom: 1px solid var(--aw-border-gold);
   padding-bottom: 5px;
   margin: 10px 0;
 }
@@ -1410,15 +1503,15 @@ main {
 }
 #defaultdir::-webkit-scrollbar-track,
 #dirlist::-webkit-scrollbar-track {
-  background: #27374a;
+  background: var(--aw-bg-3);
 }
 #defaultdir::-webkit-scrollbar-thumb,
 #dirlist::-webkit-scrollbar-thumb {
-  background: #354b65;
+  background: var(--aw-border-strong);
 }
 #defaultdir::-webkit-scrollbar-thumb:hover,
 #dirlist::-webkit-scrollbar-thumb:hover {
-  background: #415b79;
+  background: var(--aw-brown);
 }
 
 #defaultdir {
@@ -1475,7 +1568,7 @@ main {
 
 #game-config .constant:empty::before {
   content: '...Please click the EDIT button to select an executable...';
-  color: #888;
+  color: var(--aw-text-3);
   font-style: italic;
 }
 
@@ -1519,12 +1612,12 @@ main {
 
 #dirlist > li .controls ul > li:hover,
 #btn-hotkey-edit:hover {
-  background-color: rgba(255, 255, 255, 0.2);
-  color: #ffffff;
+  background-color: rgba(var(--aw-gold-rgb), 0.16);
+  color: var(--aw-text);
 }
 
 #defaultdir li span.constant {
-  color: #9ba0a5;
+  color: var(--aw-text-3);
 }
 
 #settings .content[data-view='folder'] > .controls,
@@ -1539,7 +1632,7 @@ main {
   font-family: Open-sans;
   font-size: 13px;
   text-align: center;
-  color: #9ba0a5;
+  color: var(--aw-text-3);
   width: 90%;
   margin: 0 auto 6px auto;
 }
@@ -1574,13 +1667,12 @@ main {
 #settings .content[data-view='advanced'] .btn,
 #settings .content[data-view='debug'] .btn {
   padding: 5px 10px;
-  border: 1px solid white;
-  background: #27374a;
-  border: solid #3e5065 1px;
+  background: var(--aw-bg-3);
+  border: solid var(--aw-border-strong) 1px;
   cursor: pointer;
   display: inline-block;
   text-align: center;
-  box-shadow: 0 4px 8px 0 rgba(0, 0, 0, 0.2), 0 6px 20px 0 rgba(0, 0, 0, 0.19);
+  box-shadow: var(--aw-shadow);
 }
 
 #settings .content[data-view='advanced'] .btn,
@@ -1595,8 +1687,11 @@ main {
 
 #settings .content[data-view='folder'] > .controls .btn:hover,
 #settings .content[data-view='advanced'] .btn:hover,
-#settings .content[data-view='debug'] .btn:hover {
-  background: #1b2838;
+#settings .content[data-view='debug'] .btn:hover,
+#settings .content[data-view='souvenir'] .btn:hover {
+  background: var(--aw-bg-4);
+  border-color: var(--aw-gold);
+  color: var(--aw-gold);
 }
 
 #settings .content[data-view='folder'] > .controls .btn:active,
@@ -1607,24 +1702,23 @@ main {
 
 #settings .content[data-view='souvenir'] .btn {
   padding: 3px 10px;
-  background: #27374a;
-  border: solid #3e5065 1px;
+  background: var(--aw-bg-3);
+  border: solid var(--aw-border-strong) 1px;
   cursor: pointer;
   font-size: 14px;
   text-align: center;
-  box-shadow: 0 4px 8px 0 rgb(0 0 0 / 20%), 0 6px 20px 0 rgb(0 0 0 / 19%);
+  box-shadow: var(--aw-shadow);
   display: inline-block;
   width: 88px;
   margin-left: 1px;
 }
 
 #notify_test ~ select {
-  background: #d9dfe4;
+  background: var(--aw-bg-3);
+  color: var(--aw-text);
   font-family: 'Open-sans';
-  border-top: 2px solid #9a9a9a;
-  border-left: 2px solid #9a9a9a;
-  border-right: 2px solid #eeeeee;
-  border-bottom: 2px solid #eeeeee;
+  border: 1px solid var(--aw-border-strong);
+  border-radius: 3px;
   font-size: 14px;
   margin: 0 5px;
 }
@@ -1645,16 +1739,16 @@ main {
 
 #focus-assist-state span[data-state='-2'],
 #focus-assist-state span[data-state='-1'] {
-  color: #ff3838;
+  color: var(--aw-danger);
 }
 
 #focus-assist-state span[data-state='0'] {
-  color: #25c725;
+  color: var(--aw-success);
 }
 
 #focus-assist-state span[data-state='1'],
 #focus-assist-state span[data-state='1'] {
-  color: #f3a20d;
+  color: var(--aw-warning);
 }
 
 #search-bar {
@@ -1679,6 +1773,7 @@ main {
 
 #search-bar .wrapper > i,
 #search-bar-float .wrapper > i {
+  color: var(--aw-gold);
   position: absolute;
   top: 7px;
   left: 11px;
@@ -1688,8 +1783,8 @@ main {
 #search-bar input[type='search'] {
   outline: none;
   box-sizing: content-box;
-  background: #15202d;
-  border: solid #24374c 1px;
+  background: var(--aw-bg-1);
+  border: solid var(--aw-border) 1px;
   padding: 6px 10px;
   transition: all 0.5s;
   width: 15px;
@@ -1704,8 +1799,8 @@ main {
 #search-bar-float input[type='search'] {
   outline: none;
   box-sizing: content-box;
-  background: #15202d;
-  border: solid #6f7f90 1px;
+  background: var(--aw-bg-1);
+  border: solid var(--aw-border-strong) 1px;
   padding: 6px 10px;
   transition: all 0.5s;
   width: 15px;
@@ -1720,18 +1815,19 @@ main {
 #search-bar input[type='search']:focus,
 #search-bar input[type='search'].has {
   width: 105px;
-  box-shadow: rgba(198, 212, 223, 0.5) 0px 0px 8px 2px;
+  border-color: var(--aw-gold);
+  box-shadow: rgba(var(--aw-gold-rgb), 0.35) 0px 0px 8px 1px;
   padding-left: 32px;
-  color: #d9dfe4;
+  color: var(--aw-text);
   cursor: auto;
 }
 
 #search-bar-float input[type='search']:focus,
 #search-bar-float input[type='search'].has {
   width: 160px;
-  box-shadow: 0 4px 8px 0 rgb(0 0 0 / 20%), 0 6px 20px 0 rgb(0 0 0 / 19%);
+  box-shadow: var(--aw-shadow);
   padding-left: 32px;
-  color: #d9dfe4;
+  color: var(--aw-text);
   cursor: auto;
 }
 
@@ -1841,7 +1937,7 @@ main {
   left: 0;
   width: 100%;
   height: 100%;
-  background: rgba(27, 40, 56, 0.8);
+  background: rgba(var(--aw-bg-1-rgb), 0.85);
   display: none;
 }
 #wrap-dirlist .loading-overlay .wrap {

@@ -1,24 +1,29 @@
+/* First-run DLL wizard (colours: resources/css/theme.css) */
 .first-run-wizard-backdrop {
   position: fixed; top: 0; left: 0; right: 0; bottom: 0;
-  background: rgba(10,12,20,0.85);
+  background: var(--aw-scrim-strong);
   z-index: 9999; display: flex; align-items: center; justify-content: center;
 }
 .first-run-wizard {
   width: 560px; max-width: 90vw; max-height: 85vh; overflow: auto;
-  background: #1a1d2b; border: 1px solid #2a2e3f; border-radius: 12px;
-  color: #e6e9f2; padding: 28px 32px;
+  background: var(--aw-bg-2); border: 1px solid var(--aw-border-gold); border-radius: 12px;
+  color: var(--aw-text); padding: 28px 32px;
   font-family: "Segoe UI", sans-serif;
+  box-shadow: var(--aw-shadow-lg);
 }
 .first-run-wizard h2 { margin: 0 0 8px; font-size: 22px; }
-.first-run-wizard .sub { color: #8892b0; font-size: 14px; margin-bottom: 20px; }
+.first-run-wizard .sub { color: var(--aw-text-3); font-size: 14px; margin-bottom: 20px; }
 .first-run-wizard ul { list-style: none; padding: 0; margin: 0 0 20px; max-height: 260px; overflow-y: auto; }
-.first-run-wizard li { padding: 10px 12px; background: #14162a; border-radius: 6px; margin: 6px 0; display: flex; align-items: center; }
-.first-run-wizard li input[type=checkbox] { margin-right: 12px; }
+.first-run-wizard li { padding: 10px 12px; background: var(--aw-bg-1); border: 1px solid var(--aw-border); border-radius: 6px; margin: 6px 0; display: flex; align-items: center; }
+.first-run-wizard li input[type=checkbox] { margin-right: 12px; accent-color: var(--aw-gold); }
 .first-run-wizard li .game-name { flex: 1; }
-.first-run-wizard li .verdict { font-size: 12px; color: #ffcd5c; }
+.first-run-wizard li .verdict { font-size: 12px; color: var(--aw-gold); }
 .first-run-wizard .buttons { display: flex; gap: 10px; margin-top: 16px; }
 .first-run-wizard button { padding: 12px 18px; border: 0; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 600; }
-.first-run-wizard .enable-all { background: #20c493; color: white; flex: 1; }
-.first-run-wizard .review-each { background: #4a5080; color: white; }
-.first-run-wizard .not-now { background: transparent; color: #8892b0; }
-.first-run-wizard .progress { margin-top: 16px; font-size: 13px; color: #8892b0; }
+.first-run-wizard .enable-all { background: var(--aw-gold); color: var(--aw-on-gold); flex: 1; }
+.first-run-wizard .enable-all:hover { background: var(--aw-gold-hover); }
+.first-run-wizard .review-each { background: var(--aw-brown); color: var(--aw-text); }
+.first-run-wizard .review-each:hover { background: var(--aw-brown-hover); }
+.first-run-wizard .not-now { background: transparent; color: var(--aw-text-3); }
+.first-run-wizard .not-now:hover { color: var(--aw-text); }
+.first-run-wizard .progress { margin-top: 16px; font-size: 13px; color: var(--aw-text-3); }
