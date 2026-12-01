@@ -1,0 +1,87 @@
+/*
+  Black & Gold theme - design tokens.
+
+  Every colour the main window uses comes from here. To re-theme the app, edit
+  this file only. Custom properties inherit into the shadow DOM of <title-bar>
+  and <user-avatar>, so those components use the same tokens.
+
+  Electron 12 = Chromium 89: no color-mix(), so alpha variants use the *-rgb
+  triplets, e.g. rgba(var(--aw-gold-rgb), 0.2).
+
+  Contrast (WCAG 2.1, measured against --aw-bg-2 #161412 unless noted):
+    --aw-text   #F7F7F7  17.2:1   body text
+    --aw-text-2 #CFC8BE  11.1:1   secondary text
+    --aw-text-3 #A39B90   6.7:1   hints, captions (AA normal text)
+    --aw-gold   #FFB22C  10.2:1   accents, links, active states
+    --aw-on-gold #120E08 on gold  10.7:1  text on gold buttons
+    --aw-brown  #854836   2.6:1   surfaces/borders only - never text
+    #F7F7F7 on --aw-brown         6.6:1   text on brown buttons
+*/
+:root {
+  /* palette */
+  --aw-black: #000000;
+  --aw-gold: #ffb22c;
+  --aw-gold-rgb: 255, 178, 44;
+  --aw-gold-hover: #ffc457;
+  --aw-gold-deep: #d98e0f;
+  --aw-brown: #854836;
+  --aw-brown-rgb: 133, 72, 54;
+  --aw-brown-hover: #9c5641;
+  --aw-brown-deep: #5a2f22;
+
+  /* surfaces, darkest to lightest */
+  --aw-bg-0: #050505; /* window */
+  --aw-bg-1: #0d0c0b; /* lists, page wells */
+  --aw-bg-2: #161412; /* cards, panels */
+  --aw-bg-3: #201d1a; /* raised: headers, inputs, hover */
+  --aw-bg-4: #2b2723; /* pressed / track of progress bars */
+  --aw-bg-1-rgb: 13, 12, 11;
+  --aw-scrim: rgba(0, 0, 0, 0.72);
+  --aw-scrim-strong: rgba(0, 0, 0, 0.82);
+
+  /* lines */
+  --aw-border: #2e2924;
+  --aw-border-strong: #4a4137;
+  --aw-border-gold: rgba(var(--aw-gold-rgb), 0.35);
+
+  /* text */
+  --aw-text: #f7f7f7;
+  --aw-text-rgb: 247, 247, 247;
+  --aw-text-2: #cfc8be;
+  --aw-text-3: #a39b90;
+  --aw-on-gold: #120e08;
+
+  /* semantic (kept distinct from the gold accent) */
+  --aw-success: #5cc98a;
+  --aw-success-rgb: 92, 201, 138;
+  --aw-danger: #e5534b;
+  --aw-danger-rgb: 229, 83, 75;
+  --aw-danger-hover: #f06a62;
+  --aw-warning: #f0a23a;
+  --aw-info: #8fb8d8;
+
+  /* trophies (real-world metals, not theme gold) */
+  --aw-trophy-platinum: #c9d3e3;
+  --aw-trophy-gold: #ffd84a;
+  --aw-trophy-silver: #bdbdbd;
+  --aw-trophy-bronze: #c8703f;
+
+  /* rare-achievement glow: a paler, yellower gold so it still reads as special on a gold UI */
+  --aw-rare: #ffe08a;
+  --aw-rare-rgb: 255, 224, 138;
+
+  /* progress meter */
+  --aw-meter: linear-gradient(to right, var(--aw-gold-deep), var(--aw-gold));
+  --aw-meter-track: var(--aw-bg-4);
+
+  /* page background behind a game's achievement list when it has no art */
+  --aw-page-bg: radial-gradient(ellipse at top, #2a1d12 0%, #0d0b09 55%, #050505 100%);
+
+  /* elevation */
+  --aw-shadow: 0 4px 8px 0 rgba(0, 0, 0, 0.35), 0 6px 20px 0 rgba(0, 0, 0, 0.3);
+  --aw-shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.7);
+  --aw-glow-gold: 0 0 0 1px rgba(var(--aw-gold-rgb), 0.55), 0 0 14px 2px rgba(var(--aw-gold-rgb), 0.28);
+
+  /* keyboard focus ring */
+  --aw-focus: 0 0 0 2px var(--aw-bg-0), 0 0 0 4px var(--aw-gold);
+}

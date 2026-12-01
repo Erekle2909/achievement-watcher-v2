@@ -1,0 +1,329 @@
+/*
+  Motion system - main window only (works with every theme: it uses no colours
+  of its own beyond the theme tokens).
+
+  Rules:
+  - Durations 120-300 ms. Enter = ease-out (fast start, soft landing),
+    exit = shorter and ease-in, so dismissing never feels sluggish.
+  - Animate transform and opacity only (compositor-only, no layout or paint
+    per frame). Never put opacity/transform/filter on an ancestor of a
+    backdrop-filter layer (Liquid Glass) - that breaks the blur.
+  - Entry animations use @keyframes, not transitions: jQuery toggles
+    display, and a transition cannot start from display:none.
+  - Staggers are capped at the first 12 items (~300 ms total) so lists with
+    hundreds of rows still appear at once.
+  - prefers-reduced-motion: everything collapses to an instant change here,
+    and ui/motion.js turns jQuery's fades off.
+
+  Chromium 89 (Electron 12): no @starting-style, View Transitions, linear()
+  easing or standalone scale/translate properties - transforms are composed
+  in a single `transform`.
+*/
+:root {
+  --aw-dur-fast: 120ms;
+  --aw-dur: 200ms;
+  --aw-dur-slow: 300ms;
+  --aw-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --aw-ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --aw-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --aw-stagger: 25ms;
+  --aw-lift: translateY(-3px);
+  --aw-press: scale(0.97);
+}
+
+@keyframes aw-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes aw-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes aw-modal-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+@keyframes aw-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes aw-shimmer {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes aw-unlock-icon {
+  0% {
+    transform: scale(0.8);
+  }
+  55% {
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes aw-unlock-shine {
+  from {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  to {
+    transform: translateX(260%) skewX(-18deg);
+  }
+}
+@keyframes aw-glow-pulse {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  40% {
+    opacity: 1;
+  }
+}
+
+/* ---------- views ---------- */
+/* the content wrapper rises in; #achievement itself only fades (jQuery), so its
+   fixed ::before backdrop and #search-bar-float stay anchored to the window */
+#achievement .wrapper > .header {
+  animation: aw-rise var(--aw-dur-slow) var(--aw-ease-out) backwards;
+}
+#user-info,
+#sort-box,
+#add-game-btn,
+#archived-toggle {
+  animation: aw-fade var(--aw-dur-slow) var(--aw-ease-out) backwards;
+}
+
+/* ---------- staggered lists (first 12 items, then all at once) ---------- */
+#game-list ul > li,
+#achievement .achievement-list ul > li {
+  animation: aw-rise var(--aw-dur-slow) var(--aw-ease-out) backwards;
+  animation-delay: calc(12 * var(--aw-stagger));
+}
+#game-list ul > li:nth-child(1),
+#achievement .achievement-list ul > li:nth-child(1) { animation-delay: 0ms; }
+#game-list ul > li:nth-child(2),
+#achievement .achievement-list ul > li:nth-child(2) { animation-delay: calc(1 * var(--aw-stagger)); }
+#game-list ul > li:nth-child(3),
+#achievement .achievement-list ul > li:nth-child(3) { animation-delay: calc(2 * var(--aw-stagger)); }
+#game-list ul > li:nth-child(4),
+#achievement .achievement-list ul > li:nth-child(4) { animation-delay: calc(3 * var(--aw-stagger)); }
+#game-list ul > li:nth-child(5),
+#achievement .achievement-list ul > li:nth-child(5) { animation-delay: calc(4 * var(--aw-stagger)); }
+#game-list ul > li:nth-child(6),
+#achievement .achievement-list ul > li:nth-child(6) { animation-delay: calc(5 * var(--aw-stagger)); }
+#game-list ul > li:nth-child(7),
+#achievement .achievement-list ul > li:nth-child(7) { animation-delay: calc(6 * var(--aw-stagger)); }
+#game-list ul > li:nth-child(8),
+#achievement .achievement-list ul > li:nth-child(8) { animation-delay: calc(7 * var(--aw-stagger)); }
+#game-list ul > li:nth-child(9),
+#achievement .achievement-list ul > li:nth-child(9) { animation-delay: calc(8 * var(--aw-stagger)); }
+#game-list ul > li:nth-child(10),
+#achievement .achievement-list ul > li:nth-child(10) { animation-delay: calc(9 * var(--aw-stagger)); }
+#game-list ul > li:nth-child(11),
+#achievement .achievement-list ul > li:nth-child(11) { animation-delay: calc(10 * var(--aw-stagger)); }
+#game-list ul > li:nth-child(12),
+#achievement .achievement-list ul > li:nth-child(12) { animation-delay: calc(11 * var(--aw-stagger)); }
+
+/* ---------- game cards: lift on hover, press on click ---------- */
+#game-list .game-box,
+#game-list.view-portrait ul > li .game-box {
+  transition: transform var(--aw-dur) var(--aw-ease-out), box-shadow var(--aw-dur) var(--aw-ease-out),
+    border-color var(--aw-dur) var(--aw-ease-out);
+}
+#game-list .game-box:hover,
+#game-list .game-box:focus-visible {
+  transform: var(--aw-lift);
+}
+#game-list .game-box:active {
+  transform: translateY(-1px) scale(0.985);
+  transition-duration: var(--aw-dur-fast);
+}
+#game-list .game-box:focus-visible {
+  outline: none;
+  box-shadow: var(--aw-focus);
+}
+#game-list .game-box .header {
+  transition: opacity var(--aw-dur) var(--aw-ease-out);
+}
+
+/* ---------- buttons: hover and press feedback ---------- */
+#add-game-btn,
+#archived-toggle,
+#sort-box .sort,
+.sort-ach .sort,
+#achievement .wrapper > .header .backButton,
+#btn-settings-save,
+#btn-settings-cancel,
+.arrow-list li .right .previous,
+.arrow-list li .right .next,
+#btn-hotkey-edit,
+.game-box .play-button,
+.game-box .config-button,
+.game-box .achievement-button,
+.first-run-wizard button {
+  transition: transform var(--aw-dur-fast) var(--aw-ease-out), background-color var(--aw-dur) var(--aw-ease-out),
+    color var(--aw-dur) var(--aw-ease-out), opacity var(--aw-dur) var(--aw-ease-out),
+    box-shadow var(--aw-dur) var(--aw-ease-out), border-color var(--aw-dur) var(--aw-ease-out);
+}
+#add-game-btn:active,
+#archived-toggle:active,
+#sort-box .sort:active,
+.sort-ach .sort:active,
+#achievement .wrapper > .header .backButton:active,
+#btn-settings-save:active,
+#btn-settings-cancel:active,
+.arrow-list li .right .previous:active,
+.arrow-list li .right .next:active,
+#btn-hotkey-edit:active,
+.game-box .play-button:active,
+.game-box .config-button:active,
+.game-box .achievement-button:active,
+.first-run-wizard button:active {
+  transform: var(--aw-press);
+}
+#sort-box .sort:focus-visible,
+.sort-ach .sort:focus-visible,
+#add-game-btn:focus-visible,
+#archived-toggle:focus-visible {
+  outline: none;
+  box-shadow: var(--aw-focus);
+}
+
+/* ---------- dialogs ---------- */
+#settings .overlay,
+#game-config .overlay {
+  animation: aw-fade var(--aw-dur) var(--aw-ease-out) backwards;
+}
+#settings .box,
+#game-config .box {
+  animation: aw-modal-in var(--aw-dur-slow) var(--aw-ease-out) backwards;
+}
+#settings .box section.content.active {
+  animation: aw-fade var(--aw-dur) var(--aw-ease-out) backwards;
+}
+.first-run-wizard,
+#addgame-appid-modal > *,
+#archive-panel {
+  animation: aw-pop-in var(--aw-dur-slow) var(--aw-ease-out) backwards;
+}
+.first-run-wizard-backdrop {
+  animation: aw-fade var(--aw-dur) var(--aw-ease-out) backwards;
+}
+
+/* ---------- skeleton loaders ----------
+   The app paints resources/img/loading.gif inline while an image is fetched.
+   Swap that for a calm shimmer; it disappears the moment the real image is set. */
+#game-list .game-box .header[style*='loading.gif'],
+.achievement .box .icon[style*='loading.gif'],
+#achievement .wrapper > .header .title .icon[style*='loading.gif'] {
+  background: var(--aw-bg-3) !important;
+  position: relative;
+  overflow: hidden;
+}
+#game-list .game-box .header[style*='loading.gif']::after,
+.achievement .box .icon[style*='loading.gif']::after,
+#achievement .wrapper > .header .title .icon[style*='loading.gif']::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent 0%, rgba(var(--aw-text-rgb), 0.08) 50%, transparent 100%);
+  animation: aw-shimmer 1.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+/* ---------- unlock moment ----------
+   Rows unlocked in the last 48 hours (app.js adds .aw-recent) and the row opened
+   from a notification (.highlight) get a one-time icon pop, a light sweep and a
+   soft gold pulse, plus a small NEW tag. Transform/opacity only. */
+#achievement .achievement-list ul > li.aw-recent,
+#achievement .achievement-list ul > li.highlight {
+  position: relative;
+  overflow: hidden;
+}
+#achievement .achievement-list ul > li.aw-recent .achievement .box,
+#achievement .achievement-list ul > li.highlight .achievement .box {
+  animation: aw-unlock-icon 520ms var(--aw-ease-spring) 180ms backwards;
+}
+#achievement .achievement-list ul > li.aw-recent::after,
+#achievement .achievement-list ul > li.highlight::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 35%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(var(--aw-gold-rgb), 0.18), transparent);
+  transform: translateX(-120%) skewX(-18deg);
+  animation: aw-unlock-shine 900ms var(--aw-ease-out) 260ms backwards;
+  pointer-events: none;
+}
+#achievement .achievement-list ul > li.aw-recent::before,
+#achievement .achievement-list ul > li.highlight::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgba(var(--aw-gold-rgb), 0.6), inset 0 0 22px rgba(var(--aw-gold-rgb), 0.18);
+  opacity: 0;
+  animation: aw-glow-pulse 1400ms var(--aw-ease-out) 200ms backwards;
+  pointer-events: none;
+}
+#achievement .achievement-list ul > li.aw-recent .achievement .content .title::after {
+  content: 'NEW';
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  vertical-align: 2px;
+  color: var(--aw-on-gold);
+  background: var(--aw-gold);
+}
+
+/* ---------- reduced motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+}

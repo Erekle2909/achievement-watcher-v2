@@ -62,14 +62,14 @@ function getGlobalStat(appid, source) {
       if (app.args.name) app.args.name = null;
 
       $('#achievement')
-        .fadeOut(500, function () {
+        .fadeOut('fast', function () {
           setTimeout(() => {
             $('body').removeAttr('style');
             $('.achievement-list > .header .sort-ach .sort').removeClass('show active');
-            $('#home').fadeIn(500, function () {
+            $('#home').fadeIn('slow', function () {
               self.css('pointer-events', 'initial');
             });
-          }, 300);
+          }, 60);
         })
         .scrollTop(0);
     });

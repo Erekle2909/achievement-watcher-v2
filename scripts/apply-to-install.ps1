@@ -93,6 +93,35 @@ Overlay 'app\ui\firstRunWizard.css'                  (Join-Path $appDir 'ui\firs
 Overlay 'app\ui\firstRunWizard.js'                   (Join-Path $appDir 'ui\firstRunWizard.js')
 Overlay 'resources\dll-bank'                          (Join-Path $resources 'dll-bank')
 
+Info "overlaying Black & Gold theme..."
+Overlay 'app\resources\css\theme.css'                (Join-Path $appDir 'resources\css\theme.css')
+Overlay 'app\resources\css\app.css'                  (Join-Path $appDir 'resources\css\app.css')
+Overlay 'app\resources\css\titlebar.css'             (Join-Path $appDir 'resources\css\titlebar.css')
+Overlay 'app\components\userAvatar'                  (Join-Path $appDir 'components\userAvatar')
+# notification windows and toast presets are served from resources\userData (copied to %APPDATA% on start)
+Overlay 'app\view\progress.html'                     (Join-Path $resources 'userData\view\progress.html')
+Overlay 'app\view\playtime.html'                     (Join-Path $resources 'userData\view\playtime.html')
+Overlay 'app\view\overlay.html'                      (Join-Path $resources 'userData\view\overlay.html')
+Overlay 'app\presets\Black Gold'                     (Join-Path $resources 'userData\Presets\Black Gold')
+
+Info "overlaying theme switcher (Black & Gold / Liquid Glass / Classic)..."
+Overlay 'app\resources\css\theme-liquid-glass.css'   (Join-Path $appDir 'resources\css\theme-liquid-glass.css')
+Overlay 'app\resources\css\theme-classic.css'        (Join-Path $appDir 'resources\css\theme-classic.css')
+Overlay 'app\settings.js'                            (Join-Path $appDir 'settings.js')
+Overlay 'app\ui\settings.js'                         (Join-Path $appDir 'ui\settings.js')
+Overlay 'app\locale\loader.js'                       (Join-Path $appDir 'locale\loader.js')
+Overlay 'app\locale\lang\english.json'               (Join-Path $appDir 'locale\lang\english.json')
+Overlay 'app\presets\Liquid Glass'                   (Join-Path $resources 'userData\Presets\Liquid Glass')
+
+Info "overlaying motion system + UX fixes..."
+Overlay 'app\resources\css\motion.css'               (Join-Path $appDir 'resources\css\motion.css')
+Overlay 'app\ui\motion.js'                           (Join-Path $appDir 'ui\motion.js')
+Overlay 'app\ui\game.js'                             (Join-Path $appDir 'ui\game.js')
+# in-game toast presets: backdrop-filter removed (GPU/FPS cost over a running game)
+Overlay 'app\presets\Modern'                         (Join-Path $resources 'userData\Presets\Modern')
+Overlay 'app\presets\Neon Future'                    (Join-Path $resources 'userData\Presets\Neon Future')
+Overlay 'app\presets\Smooth Pop'                     (Join-Path $resources 'userData\Presets\Smooth Pop')
+
 # 4. seed / merge the DLL bank with local_paths that resolve on THIS machine
 $cfgDir = Join-Path $env:APPDATA 'Achievement Watcher\cfg'
 New-Item -ItemType Directory -Force -Path $cfgDir | Out-Null

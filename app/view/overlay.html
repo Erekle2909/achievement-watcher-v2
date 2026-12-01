@@ -25,10 +25,19 @@
         display: none;
       }
 
+      :root {
+        /* Black & Gold tokens - mirror of resources/css/theme.css (this window loads standalone) */
+        --aw-gold: #ffb22c;
+        --aw-text: #f7f7f7;
+        --aw-text-3: #a39b90;
+        --aw-line: rgba(255, 178, 44, 0.22);
+        --aw-surface: rgba(8, 7, 6, 0.8);
+      }
+
       table {
-        color: white;
+        color: var(--aw-text);
         border-collapse: collapse;
-        background-color: rgba(0, 0, 0, 0.6);
+        background-color: var(--aw-surface);
         border-radius: 10px;
         overflow: hidden;
         width: 100%;
@@ -41,8 +50,14 @@
       th,
       td {
         padding: 8px;
-        border: 1px solid #555;
+        border: 1px solid var(--aw-line);
         text-align: center;
+      }
+
+      thead th {
+        color: var(--aw-gold);
+        background: rgba(0, 0, 0, 0.55);
+        border-bottom: 2px solid var(--aw-gold);
       }
 
       img {
@@ -73,7 +88,7 @@
         <tbody id="overlayTableBody"></tbody>
         <tfoot>
           <tr id="noConfigMessageRow" style="display: none">
-            <td colspan="3" style="text-align: center; font-style: italic; color: #ccc">Select a config!</td>
+            <td colspan="3" style="text-align: center; font-style: italic; color: var(--aw-text-3)">Select a config!</td>
           </tr>
         </tfoot>
       </table>
@@ -215,7 +230,7 @@
           }
 
           if (typeof achievement.MaxProgress === 'number' && achievement.MaxProgress > 0) {
-            progressText = `<br><span style="font-size: 0.85em; color: #888;">Progress: ${
+            progressText = `<br><span style="font-size: 0.85em; color: var(--aw-text-3);">Progress: ${
               achievement.Achieved ? achievement.MaxProgress : achievement.CurProgress
             } / ${achievement.MaxProgress}</span>`;
           }

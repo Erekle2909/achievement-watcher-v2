@@ -132,8 +132,14 @@ var app = {
     remote.dialog.showMessageBoxSync({ type: 'error', title: 'Unexpected Error', message: `${message}`, detail: `${err}` });
     remote.app.quit();
   },
+  // Themes are token overrides keyed on <html data-theme> (resources/css/theme*.css),
+  // so switching is instant and needs no reload.
+  applyTheme: function (theme) {
+    document.documentElement.setAttribute('data-theme', theme || 'black-gold');
+  },
   onStart: function () {
     let self = this;
+    self.applyTheme(self.config.general.theme);
 
     debug.log(`${remote.app.name} loading...`);
 
@@ -203,7 +209,7 @@ var app = {
             let imgName = isPortrait ? game.img.portrait : game.img.header;
             let template = `
             <li>
-                <div class="game-box" data-index="${game.id}" data-appid="${game.appid}" data-time="${timeMostRecent > 0 ? timeMostRecent : 0}" ${
+                <div class="game-box" tabindex="0" role="button" aria-label="${String(game.name).replace(/"/g, "&quot;")}" data-index="${game.id}" data-appid="${game.appid}" data-time="${timeMostRecent > 0 ? timeMostRecent : 0}" ${
               game.system ? `data-system="${game.system}"` : ''
             }>
                   <div class="loading-overlay"><div class="content"><i class="fas fa-spinner fa-spin"></i></div></div>
@@ -354,6 +360,12 @@ var app = {
 
         $('#game-list')
           .on('click', '.game-box', function () {
+            self.onGameBoxClick($(this), gameList);
+          })
+          // keyboard: cards are focusable (tabindex) and open with Enter or Space
+          .on('keydown', '.game-box', function (e) {
+            if (e.target !== this || (e.key !== 'Enter' && e.key !== ' ')) return;
+            e.preventDefault();
             self.onGameBoxClick($(this), gameList);
           })
           .on('click', '.game-box .play-button', async function (e) {
@@ -649,13 +661,13 @@ var app = {
     $('#search-bar-float input[type=search]').val('').blur().removeClass('has'); //reset
 
     $('#home').fadeOut(function () {
-      $('body').fadeIn().css('background', `url('../resources/img/ach_background.jpg')`);
+      $('body').fadeIn().css('background', 'var(--aw-page-bg)'); // theme.css
       if (game.img.background) {
         ipcRenderer
           .invoke('fetch-icon', game.img.background, game.steamappid || game.appid, game.steamappid ? 'steam' : normalizeSource(game.source))
           .then((localPath) => {
             if (game.system === 'uplay' || game.img?.overlay === true) {
-              let gradient = `linear-gradient(to bottom right, rgba(0, 47, 75, .8), rgba(35, 54, 78, 0.9))`;
+              let gradient = `linear-gradient(to bottom right, rgba(0, 0, 0, 0.82), rgba(var(--aw-brown-rgb), 0.55))`;
               $('body').fadeIn().attr('style', `background: ${gradient}, url('${localPath}')`);
             } else {
               $('body').fadeIn().css('background', `url('${localPath}')`);
@@ -749,8 +761,10 @@ var app = {
       for (let achievement of game.achievement.list) {
         const percent = achievement.MaxProgress > 0 ? Math.floor((achievement.CurProgress / achievement.MaxProgress) * 100) : '0';
 
+        // unlocked in the last 48 h: motion.css plays the unlock moment and shows a NEW tag
+        const recent = achievement.Achieved && achievement.UnlockTime > Date.now() / 1000 - 172800;
         let template = `
-                <li>
+                <li${recent ? ' class="aw-recent"' : ''}>
                       
                          <div class="achievement" data-name="${achievement.name}" data-index="${i}">
                             <div class="box">
@@ -898,8 +912,8 @@ var app = {
         $('#btn-show-hidden').click(function () {
           $(this).css('pointer-events', 'none');
           $('#lock ul li.hidden').insertAfter('#hidden-disclaimer');
-          $('#hidden-disclaimer').fadeOut(400, function () {
-            $('#lock ul li:not(#hidden-disclaimer)').fadeIn(800);
+          $('#hidden-disclaimer').fadeOut('fast', function () {
+            $('#lock ul li:not(#hidden-disclaimer)').fadeIn('slow');
           });
         });
       }
@@ -917,7 +931,7 @@ var app = {
         );
       }
 
-      $('#achievement').fadeIn(600, function () {
+      $('#achievement').fadeIn('slow', function () {
         if (app.args.appid && app.args.name) {
           let target = elem.find(`.achievement[data-name="${app.args.name.toString().replace(/<\/?[^>]+>/gi, '')}"]`).parent('li');
           target.addClass('highlight');

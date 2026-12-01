@@ -9,6 +9,12 @@
         --displaytime: 6s;
         --scale: 1;
         --roundness: 16px;
+        /* Black & Gold tokens - mirror of resources/css/theme.css (this window loads standalone) */
+        --aw-gold: #ffb22c;
+        --aw-gold-deep: #d98e0f;
+        --aw-text: #f7f7f7;
+        --aw-surface: #0a0908; /* solid: in-game windows never use backdrop-filter (GPU/FPS cost) */
+        --aw-track: #2b2723;
       }
 
       body {
@@ -23,9 +29,10 @@
         width: 460px;
         border-radius: var(--roundness);
         overflow: hidden;
-        background: rgba(0, 0, 0, 0.85);
-        backdrop-filter: blur(6px);
-        color: white;
+        background: var(--aw-surface);
+        border: 1px solid rgba(255, 178, 44, 0.45);
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+        color: var(--aw-text);
         transform: scale(0) translateY(30px);
         opacity: 0;
       }
@@ -34,6 +41,8 @@
         width: 100%;
         height: 220px;
         object-fit: cover;
+        display: block;
+        border-bottom: 2px solid var(--aw-gold);
       }
 
       .info-bar {
@@ -61,7 +70,7 @@
 
       .desc {
         font-size: 14px;
-        opacity: 0.9;
+        color: var(--aw-gold);
       }
 
       @keyframes play-in {

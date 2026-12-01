@@ -1,0 +1,174 @@
+/*
+  Liquid Glass theme (Settings > General > Theme).
+
+  Same gold accent family as Black & Gold (theme.css), but the surfaces are
+  translucent frosted panels with soft gold edges over a blurred backdrop.
+  Applied when <html data-theme="liquid-glass">; everything else falls back
+  to the Black & Gold tokens in theme.css.
+
+  Performance: only a few large layers blur (the achievement page backdrop,
+  the game-list well, the settings dialog, the title bar). Rows and cards are
+  translucent tints over those layers, never their own backdrop-filter, so a
+  list of hundreds of achievements still scrolls smoothly on Chromium 89.
+  The in-game toast/overlay windows never use backdrop-filter (FPS cost).
+
+  Contrast (WCAG 2.1) is measured for the worst case, a pure white game art:
+  white art -> brightness(.7) -> 50% black wash = #595959 behind the page
+  title, section headers and sort icons; a row adds tint rgba(16,13,10,.72):
+    title/headers  #F7F7F7 on #595959   6.5:1
+    row --aw-text   #F7F7F7  14.7:1
+    row --aw-text-3 #A39B90   5.7:1  (AA normal text)
+    row --aw-gold   #FFB22C   8.8:1
+  The gold "All Games" button sits on its own dark base (about 8:1).
+*/
+html[data-theme='liquid-glass'] {
+  --lg-tint: 16, 13, 10;
+  --lg-panel: rgba(var(--lg-tint), 0.5);
+  --lg-panel-strong: rgba(var(--lg-tint), 0.7);
+  --lg-row: rgba(var(--lg-tint), 0.72);
+  --lg-chip: rgba(var(--lg-tint), 0.72);
+  --lg-edge: rgba(255, 222, 170, 0.14);
+  --lg-edge-gold: rgba(var(--aw-gold-rgb), 0.38);
+  --lg-highlight: inset 0 1px 0 rgba(255, 238, 205, 0.12), inset 0 0 0 1px rgba(255, 238, 205, 0.03);
+  --lg-blur: blur(22px) saturate(150%);
+
+  --aw-border: rgba(255, 222, 170, 0.12);
+  --aw-border-gold: var(--lg-edge-gold);
+  --aw-scrim: rgba(0, 0, 0, 0.38);
+
+  /* warm aurora: gives the frosted panels something to refract on the home screen
+     and behind a game page that has no art */
+  --aw-page-bg: radial-gradient(ellipse 60% 50% at 18% 12%, rgba(255, 178, 44, 0.26) 0%, rgba(255, 178, 44, 0) 70%),
+    radial-gradient(ellipse 55% 60% at 85% 30%, rgba(133, 72, 54, 0.55) 0%, rgba(133, 72, 54, 0) 70%),
+    radial-gradient(ellipse 70% 55% at 50% 100%, rgba(217, 142, 15, 0.18) 0%, rgba(217, 142, 15, 0) 70%),
+    linear-gradient(160deg, #0b0907 0%, #120d09 50%, #050505 100%);
+}
+
+/* ---------- window ---------- */
+html[data-theme='liquid-glass'] body {
+  background: var(--aw-page-bg);
+}
+html[data-theme='liquid-glass'] title-bar {
+  background: rgba(8, 6, 4, 0.38);
+  backdrop-filter: var(--lg-blur);
+  box-shadow: inset 0 -1px 0 var(--lg-edge);
+}
+
+/* ---------- home: game list ---------- */
+html[data-theme='liquid-glass'] #game-list {
+  background: var(--lg-panel);
+  backdrop-filter: var(--lg-blur);
+  border: 1px solid var(--lg-edge);
+  border-top-color: rgba(255, 228, 185, 0.22);
+  border-radius: 16px 16px 0 0;
+  box-shadow: var(--lg-highlight), 0 20px 50px rgba(0, 0, 0, 0.45);
+}
+html[data-theme='liquid-glass'] #game-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+html[data-theme='liquid-glass'] #game-list::-webkit-scrollbar-thumb {
+  background: rgba(255, 228, 185, 0.18);
+  border-radius: 10px;
+}
+html[data-theme='liquid-glass'] #game-list .game-box {
+  background: rgba(255, 238, 215, 0.05);
+  border: 1px solid var(--lg-edge);
+  border-radius: 12px;
+  box-shadow: var(--lg-highlight), 0 8px 22px rgba(0, 0, 0, 0.35);
+}
+html[data-theme='liquid-glass'] #game-list .game-box:hover {
+  border-color: var(--lg-edge-gold);
+  box-shadow: var(--lg-highlight), 0 10px 26px rgba(0, 0, 0, 0.4), 0 0 20px rgba(var(--aw-gold-rgb), 0.2);
+}
+html[data-theme='liquid-glass'] #game-list .game-box .header {
+  background-color: rgba(var(--lg-tint), 0.6);
+}
+html[data-theme='liquid-glass'] #game-list .game-box .info .progressBar,
+html[data-theme='liquid-glass'] .loading .progressBar {
+  background: rgba(0, 0, 0, 0.45);
+  border-radius: 6px;
+  overflow: hidden;
+}
+html[data-theme='liquid-glass'] #game-list .isEmpty,
+html[data-theme='liquid-glass'] #game-list .loading {
+  background: var(--lg-panel-strong);
+  border: 1px solid var(--lg-edge);
+  border-radius: 12px;
+}
+html[data-theme='liquid-glass'] #search-bar input[type='search'],
+html[data-theme='liquid-glass'] #search-bar-float input[type='search'] {
+  /* no backdrop-filter here: it would create a stacking context and paint over the search icon */
+  background: rgba(var(--lg-tint), 0.6);
+  border-color: var(--lg-edge);
+  border-radius: 10px;
+}
+
+/* ---------- achievement page: frosted art + glass rows ---------- */
+html[data-theme='liquid-glass'] #achievement::before {
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.5) 0%, rgba(0, 0, 0, 0.6) 100%);
+  backdrop-filter: blur(30px) saturate(1.6) brightness(0.7);
+}
+html[data-theme='liquid-glass'] #achievement::-webkit-scrollbar-track {
+  background: transparent;
+}
+html[data-theme='liquid-glass'] #achievement .wrapper > .header .trophy,
+html[data-theme='liquid-glass'] #achievement .wrapper > .header .playtime,
+html[data-theme='liquid-glass'] #achievement .wrapper > .header .lastplayed,
+html[data-theme='liquid-glass'] #achievement .wrapper > .header .stats {
+  background: var(--lg-chip);
+  border: 1px solid var(--lg-edge);
+  border-radius: 12px;
+  box-shadow: var(--lg-highlight);
+}
+html[data-theme='liquid-glass'] #achievement .wrapper > .header .title .icon {
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px var(--lg-edge-gold), 0 8px 22px rgba(0, 0, 0, 0.45);
+}
+html[data-theme='liquid-glass'] #achievement .achievement-list ul > li {
+  background: var(--lg-row);
+  border: 1px solid var(--lg-edge);
+  border-left: 3px solid transparent;
+  border-radius: 12px;
+  box-shadow: var(--lg-highlight);
+}
+html[data-theme='liquid-glass'] #unlock .achievement-list ul > li,
+html[data-theme='liquid-glass'] #unlock.achievement-list ul > li {
+  border-left-color: rgba(var(--aw-gold-rgb), 0.75);
+}
+html[data-theme='liquid-glass'] .achievement .box .icon,
+html[data-theme='liquid-glass'] #hidden-disclaimer .achievement .icon {
+  border-radius: 8px;
+}
+
+/* ---------- settings / game config dialog ---------- */
+html[data-theme='liquid-glass'] #settings .box,
+html[data-theme='liquid-glass'] #game-config .box {
+  background: rgba(var(--lg-tint), 0.72);
+  backdrop-filter: blur(26px) saturate(150%);
+  border: 1px solid var(--lg-edge-gold);
+  border-radius: 18px;
+  box-shadow: var(--lg-highlight), 0 30px 80px rgba(0, 0, 0, 0.6);
+}
+html[data-theme='liquid-glass'] #settings .box .header,
+html[data-theme='liquid-glass'] #game-config .box .header {
+  background: rgba(0, 0, 0, 0.22);
+  box-shadow: inset 0 -1px 0 var(--lg-edge);
+}
+html[data-theme='liquid-glass'] #settings .box .container,
+html[data-theme='liquid-glass'] #game-config .box .container {
+  background: transparent;
+}
+html[data-theme='liquid-glass'] #settings .box .content,
+html[data-theme='liquid-glass'] #game-config .box .content {
+  background: rgba(255, 238, 215, 0.035);
+}
+html[data-theme='liquid-glass'] #settingNav li.active {
+  background: rgba(255, 238, 215, 0.07);
+}
+html[data-theme='liquid-glass'] #settings .box .content::-webkit-scrollbar-track {
+  background: transparent;
+}
+/* native dropdown popups cannot be translucent: keep them solid */
+html[data-theme='liquid-glass'] .arrow-list li .right select option {
+  background: var(--aw-bg-2);
+}

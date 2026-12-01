@@ -80,7 +80,12 @@
       "hideZero": {
         "name": "Hide 0% Game"
       },
-      "tray": { "name": "Close to System Tray", "description": "Keep the app running in the background for faster notifications startup." }
+      "tray": { "name": "Close to System Tray", "description": "Keep the app running in the background for faster notifications startup." },
+      "theme": {
+        "name": "Theme",
+        "description": "Preview is applied instantly. Save keeps it, Cancel reverts.",
+        "value": { "black-gold": "Black & Gold", "liquid-glass": "Liquid Glass", "classic": "Classic" }
+      }
     },
     "notification": {
       "title": {

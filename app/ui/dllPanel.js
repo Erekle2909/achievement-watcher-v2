@@ -56,8 +56,8 @@
       <div class="row">
         <label>Current DLL</label>
         <span class="verdict-badge ${v.verdict}">${describeVerdict(v)}</span>
-        ${v.productName ? `<div style="color:#8892b0;font-size:12px;margin-top:4px">ProductName: ${escapeHtml(v.productName)}</div>` : ''}
-        ${v.hash ? `<div style="color:#8892b0;font-size:11px;font-family:monospace;margin-top:2px">SHA256: ${v.hash.slice(0,24)}...</div>` : ''}
+        ${v.productName ? `<div class="meta">ProductName: ${escapeHtml(v.productName)}</div>` : ''}
+        ${v.hash ? `<div class="meta hash">SHA256: ${v.hash.slice(0,24)}...</div>` : ''}
       </div>
       ${['older-goldberg','other-crack','unknown'].includes(v.verdict) ? `<button class="primary action-swap">${actionLabel(v)}</button>` : ''}
       ${(game.history || []).some(h => h.action === 'swap' && h.success) ? `<button class="secondary action-revert">Revert to previous backup</button>` : ''}

@@ -1,8 +1,15 @@
+/* the status line used the browser default serif; match the app UI font */
+:host,
+.sf-indicator,
+#start-watchdog {
+  font-family: 'Segoe UI', 'Open-Sans', sans-serif;
+  font-size: 12px;
+}
 .sf-indicator {
   --sf-indicator-size: 8px;
-  --sf-indicator-green: #0bbf0b;
-  --sf-indicator-red: #c51b1b;
-  --sf-indicator-orange: #db8719;
+  --sf-indicator-green: var(--aw-success, #0bbf0b);
+  --sf-indicator-red: var(--aw-danger, #c51b1b);
+  --sf-indicator-orange: var(--aw-warning, #db8719);
 }
 .sf-indicator {
   display: flex;
@@ -64,7 +71,7 @@
   height: 30px;
   z-index: 999;
   display: flex;
-  color: #50525b;
+  color: var(--aw-text-3);
   -webkit-app-region: drag;
   cursor: default;
 }
@@ -106,14 +113,15 @@ ul > li {
 }
 ul > li:hover,
 #start-watchdog:hover {
-  background-color: rgba(255, 255, 255, 0.2);
-  color: #dedede;
+  background-color: rgba(var(--aw-gold-rgb), 0.16);
+  color: var(--aw-gold);
 }
 ul > li#btn-close {
   font-size: 16px;
 }
 ul > li#btn-close:hover {
-  background-color: rgba(215, 40, 40, 0.9);
+  background-color: var(--aw-danger);
+  color: var(--aw-on-gold);
 }
 :host(.animate) ul > li#btn-settings:hover i {
   transform: rotate(180deg);
