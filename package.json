@@ -5,7 +5,7 @@
   "description": "Achievement Watcher (darktakayanagi 2.0.32 release, reconstructed) + Smart Goldberg in-app DLL manager",
   "license": "LGPL-3.0-only",
   "scripts": {
-    "test": "cd watchdog/dllManager && node --test && cd ../../app/parser && node --test",
+    "test": "cd watchdog/dllManager && node --test && cd ../../app/parser && node --test && cd ../util && node --test",
     "setup": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup-dev.ps1",
     "fetch-node": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/fetch-node.ps1",
     "start": "cd app && npm start",

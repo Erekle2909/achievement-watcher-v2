@@ -4,6 +4,7 @@ const remote = require('@electron/remote');
 const path = require('path');
 
 const appPath = remote.app.getAppPath();
+const obsConsent = require(path.join(appPath, 'util/obsConsent.js'));
 let listeningHotkey = false;
 let keysDown = new Set();
 let keys = '';
@@ -330,6 +331,7 @@ let holdingKeysCheck = null;
           }
         });
 
+      const previousVideo = app.config.souvenir_video.video;
       $('#options-souvenir-video .right')
         .children('select')
         .each(function (index) {
@@ -346,6 +348,9 @@ let holdingKeysCheck = null;
 
       app.config.souvenir_screenshot.custom_dir = $('#custom_dir_screenshot div.btn').attr('data-path') || '';
       app.config.souvenir_video.custom_dir = $('#custom_dir_video div.btn').attr('data-path') || '';
+      // Video souvenirs need OBS Studio, which is downloaded only with the user's OK.
+      if (!obsConsent.confirmDownload(app.config.souvenir_video, remote)) $('#option_video').val('0').change();
+      obsConsent.offerRemoval(previousVideo, app.config.souvenir_video, remote);
 
       let customToastAudio = $('#option_customToastAudio').find(':selected');
       if (customToastAudio.val() == 2) toastAudio.setCustom(customToastAudio.data('file'));

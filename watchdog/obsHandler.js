@@ -182,9 +182,16 @@ async function recordGame(game) {
   //debug.log(`attached OBS to ${game.name}'s window (${png.width}x${png.height})`);
 }
 
-async function enableObs(state = true) {
+// OBS Studio is only downloaded after the user approved it in Settings
+// (souvenir_video.obsConsent). A copy that is already there is used as is.
+async function enableObs(state = true, consent = false) {
   isEnabled = state;
-  if (!state) return; // only fetch OBS (~184 MB download) when video souvenirs are on
+  if (!state) return;
+  if (!consent && getFolderSize(extractFolder) < expectedSize) {
+    isEnabled = false;
+    debug.log('Video souvenir is on, but downloading OBS Studio was not approved; skipping it.');
+    return;
+  }
   try {
     await downloadAndExtract();
   } catch (err) {

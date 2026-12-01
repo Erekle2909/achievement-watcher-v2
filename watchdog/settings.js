@@ -80,6 +80,7 @@ const optionSchema = {
     duration: { default: '20', allowed: ['10', '15', '20', '30', '45'] },
     framerate: { default: '60', allowed: ['30', '60'] },
     cursor: { default: false },
+    obsConsent: { default: false }, // user approved downloading OBS Studio
   },
   action: {
     target: { default: '' },

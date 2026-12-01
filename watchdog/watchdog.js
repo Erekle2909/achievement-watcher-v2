@@ -166,7 +166,7 @@ var app = {
       if (self.options?.general?.closeToTray) startAWtoTray();
 
       RegisterOverlayHotkey(self.options.overlay.hotkey);
-      await enableObs(self.options.souvenir_video.video != '0');
+      await enableObs(self.options.souvenir_video.video != '0', self.options.souvenir_video.obsConsent === true);
 
       try {
         startObs(!restarting).then(async () => {
