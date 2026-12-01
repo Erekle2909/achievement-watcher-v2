@@ -1815,12 +1815,18 @@ function parseArgs(args) {
       break;
     case 'main':
     default:
-      autoUpdater.checkForUpdates();
+      checkForUpdates();
       checkResources();
       initNotificationWindow();
       createMainWindow();
       break;
   }
+}
+
+function checkForUpdates() {
+  // Running from source has no app-update.yml; only packaged builds self-update.
+  if (manifest.config.debug) return;
+  autoUpdater.checkForUpdates().catch((err) => debug.warn(`Update check failed: ${err.message}`));
 }
 
 function checkResources() {
@@ -1862,16 +1868,19 @@ function checkResources() {
   const source = path.join(resourcesPath, 'Source');
   copyFolderRecursive(source, path.join(userData, 'Source'));
 
-  if (!fs.existsSync(path.join(app.getPath('appData'), 'obs-studio', 'basic', 'profiles', 'AW'))) {
-    const profile = manifest.config.debug ? path.join(resourcesPath, '..', 'obs', 'profiles', 'AW') : path.join(resourcesPath, 'obs', 'AW');
-    copyFolderRecursive(profile, path.join(app.getPath('appData'), 'obs-studio', 'basic', 'profiles', 'AW'));
+  // OBS profile/scene for video souvenirs ship only when an OBS bundle is packaged
+  // (electron-builder `../obs` extraFiles). Skip quietly when they are absent.
+  const obsDir = manifest.config.debug ? path.join(resourcesPath, '..', 'obs') : path.join(resourcesPath, 'obs');
+  const obsProfile = manifest.config.debug ? path.join(obsDir, 'profiles', 'AW') : path.join(obsDir, 'AW');
+  const obsScene = manifest.config.debug ? path.join(obsDir, 'scenes', 'AW.json') : path.join(obsDir, 'AW.json');
+  const obsBasic = path.join(app.getPath('appData'), 'obs-studio', 'basic');
+
+  if (fs.existsSync(obsProfile) && !fs.existsSync(path.join(obsBasic, 'profiles', 'AW'))) {
+    copyFolderRecursive(obsProfile, path.join(obsBasic, 'profiles', 'AW'));
   }
-  if (!fs.existsSync(path.join(app.getPath('appData'), 'obs-studio', 'basic', 'scenes', 'AW.json'))) {
-    fs.mkdirSync(path.join(app.getPath('appData'), 'obs-studio', 'basic', 'scenes'), { recursive: true });
-    fs.copyFileSync(
-      manifest.config.debug ? path.join(resourcesPath, '..', 'obs', 'scenes', 'AW.json') : path.join(resourcesPath, 'obs', 'AW.json'),
-      path.join(app.getPath('appData'), 'obs-studio', 'basic', 'scenes', 'AW.json')
-    );
+  if (fs.existsSync(obsScene) && !fs.existsSync(path.join(obsBasic, 'scenes', 'AW.json'))) {
+    fs.mkdirSync(path.join(obsBasic, 'scenes'), { recursive: true });
+    fs.copyFileSync(obsScene, path.join(obsBasic, 'scenes', 'AW.json'));
   }
 
   app.setLoginItemSettings({

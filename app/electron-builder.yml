@@ -3,8 +3,8 @@ productName: 'Achievement Watcher'
 
 publish:
   provider: github
-  owner: darktakayanagi
-  repo: achievement-watcher
+  owner: Erekle2909
+  repo: achievement-watcher-v2
 
 win:
   icon: ../setup/resources/icon.ico

@@ -11,6 +11,25 @@ npm run build          # -> app/dist/Achievement.Watcher.Setup.<version>.exe
 
 `npm run build` runs `electron-builder --config electron-builder.yml --publish never`.
 
+## Running from source
+
+```
+npm run setup    # once: Node runtime, app + watchdog deps, native modules
+npm start        # launches Electron in dev mode (watchdog starts via nw/nw.exe)
+```
+
+`setup` (scripts/setup-dev.ps1) needs Node >= 18 + npm, Python 3 and Visual Studio
+2019/2022 with "Desktop development with C++". It handles the two runtimes:
+the app's native deps are N-API prebuilds that work in Electron 12 as-is, while
+the watchdog's NAN modules are compiled against the bundled Node in `node/`.
+NodeRT's binding.gyp is patched (watchdog/patches) so it finds `platform.winmd`
+and `Windows.winmd` on current Visual Studio / Windows SDK versions.
+`win-screen-resolution` additionally needs the VS "C++ MFC" component; without it
+the script reuses the binary from an installed Achievement Watcher.
+
+In dev mode the app uses the same user data folder as the installed app
+(`%APPDATA%\Achievement Watcher`) and skips the auto-update check.
+
 ## Node runtime for the watchdog
 
 `node/node.exe` (~54 MB) is not kept in git. Fetch it once after cloning:
@@ -40,10 +59,8 @@ the official `SHASUMS256.txt`, and puts `node.exe` in `node/`. The setup step
    `extraFiles` entries (the `- from: ../obs ...` blocks) before building, or drop a real
    OBS-portable bundle at repo-root `obs/` if you want the video-souvenir feature.
 
-2. **Native modules vs Electron 12 ABI.** `registry-js`, `sharp`, `canvas` (app) and the
-   `@nodert-win10-rs4/*` pair (watchdog) are native. Run
-   `npm run native-rebuild` (app) which calls `electron-rebuild`; the watchdog natives
-   must match the bundled Node 14 in `node/`.
+2. **Native modules.** Solved by `npm run setup` (see "Running from source"): the app's
+   natives are N-API prebuilds; the watchdog's are compiled for the bundled Node.
 
 3. **Smart Goldberg DLL bank isn't wired into the package yet.** The bundled DLLs live at
    repo `resources/dll-bank/`. Add them to the build so they ship beside the app, e.g. in
@@ -57,10 +74,9 @@ the official `SHASUMS256.txt`, and puts `node.exe` in `node/`. The setup step
    (e.g. `process.resourcesPath/dll-bank/...`) instead of the seed's absolute `local_path`.
    Until then, a packaged install still works if `apply-to-install.ps1` seeds the bank.
 
-4. **Version/branding.** Bump `app/package.json` `version` (e.g. `2.0.32-sg.1`) and, if
-   distributing, change `electron-builder.yml` `publish.owner/repo` and the update channel
-   in `app/package.json` `config.update` away from `darktakayanagi/Achievement-Watcher`
-   so you don't pull their updates over your build.
+4. **Version/branding.** Bump `app/package.json` `version` (e.g. `2.0.32-sg.1`) before a
+   release. The update channel (`config.update`, `publish`) already points at
+   `Erekle2909/achievement-watcher-v2`, so builds no longer pull darktakayanagi's updates.
 
 ## If the NSIS build fights you
 

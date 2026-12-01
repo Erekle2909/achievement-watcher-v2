@@ -6,6 +6,7 @@
   "license": "LGPL-3.0-only",
   "scripts": {
     "test": "cd watchdog/dllManager && node --test",
+    "setup": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup-dev.ps1",
     "fetch-node": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/fetch-node.ps1",
     "start": "cd app && npm start",
     "build": "cd app && npm run build",

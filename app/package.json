@@ -7,8 +7,21 @@
   "engines": {
     "node": "~14.0.0"
   },
+  "scripts": {
+    "start": "electron .",
+    "clean": "npm prune --production",
+    "prepare": "patch-package",
+    "prepare:watchdog": "cd ../watchdog && npm prune --production",
+    "build": "npm run prepare:watchdog && electron-builder --config electron-builder.yml --publish never"
+  },
   "author": "Anthony Beaumont",
   "license": "LGPL-3.0-only",
+  "devDependencies": {
+    "electron": "12.2.3",
+    "electron-builder": "^22.14.13",
+    "electron-context-menu": "^2.5.0",
+    "patch-package": "^6.2.2"
+  },
   "dependencies": {
     "@electron/remote": "^1.1.0",
     "@xan105/fs": "^1.2.0",
@@ -60,7 +73,7 @@
       "view": "./view/app.html"
     },
     "update": {
-      "github": "darktakayanagi/Achievement-Watcher",
+      "github": "Erekle2909/achievement-watcher-v2",
       "name": "Achievement.Watcher.Setup.exe"
     },
     "appid": "io.github.xan105.achievement.watcher"
