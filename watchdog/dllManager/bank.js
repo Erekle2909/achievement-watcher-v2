@@ -62,6 +62,33 @@ class Bank {
     await this._save();
   }
 
+  /**
+   * Bring bundled entries from the shipped seed into this bank: add the ones
+   * missing, refresh metadata of existing bundled ones, keep the user's own
+   * downloads and their active choice. Saves only when something changed.
+   */
+  async mergeSeed(seed) {
+    if (!seed || !Array.isArray(seed.dlls)) return false;
+    const before = JSON.stringify(this._data);
+    for (const s of seed.dlls) {
+      const i = this._data.dlls.findIndex(d => d.id === s.id);
+      if (i === -1) this._data.dlls.push({ ...s });
+      else if (this._data.dlls[i].bundled) this._data.dlls[i] = { ...this._data.dlls[i], ...s };
+    }
+    for (const k of ['known_good_hashes', 'known_crack_hashes']) {
+      for (const e of seed[k] || []) {
+        const h = String(e.sha256 || '').toLowerCase();
+        if (!this._data[k].some(x => String(x.sha256 || '').toLowerCase() === h)) this._data[k].push({ ...e });
+      }
+    }
+    if (!this.active() && seed.active && this._data.dlls.some(d => d.id === seed.active)) {
+      this._data.active = seed.active;
+    }
+    if (JSON.stringify(this._data) === before) return false;
+    await this._save();
+    return true;
+  }
+
   async _save() {
     await fs.writeFile(this._file, JSON.stringify(this._data, null, 2));
   }

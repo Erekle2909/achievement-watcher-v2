@@ -64,6 +64,10 @@ extraFiles:
   - from: ./view
     to: resources/userData/view
 
+  # Bundled Goldberg DLLs; the watchdog resolves them relative to its own folder.
+  - from: ../resources/dll-bank
+    to: resources/dll-bank
+
   - from: ../obs/config/obs-studio/basic/profiles
     to: resources/userData/obs
 

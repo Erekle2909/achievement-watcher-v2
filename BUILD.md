@@ -62,17 +62,10 @@ the official `SHASUMS256.txt`, and puts `node.exe` in `node/`. The setup step
 2. **Native modules.** Solved by `npm run setup` (see "Running from source"): the app's
    natives are N-API prebuilds; the watchdog's are compiled for the bundled Node.
 
-3. **Smart Goldberg DLL bank isn't wired into the package yet.** The bundled DLLs live at
-   repo `resources/dll-bank/`. Add them to the build so they ship beside the app, e.g. in
-   `electron-builder.yml`:
-   ```yaml
-   extraResources:
-     - from: ../resources/dll-bank
-       to: dll-bank
-   ```
-   and change `watchdog/dllManager/index.js` to resolve the bundled path app-relative
-   (e.g. `process.resourcesPath/dll-bank/...`) instead of the seed's absolute `local_path`.
-   Until then, a packaged install still works if `apply-to-install.ps1` seeds the bank.
+3. **Smart Goldberg DLL bank.** Solved: `electron-builder.yml` ships `resources/dll-bank`
+   to `<install>/resources/dll-bank`, and the watchdog resolves bundled DLLs relative to its
+   own folder (`watchdog/dllManager/bundle.js`), merging the shipped seed into the user's
+   `dll-bank.json` on load. No machine-specific paths are needed.
 
 4. **Version/branding.** Bump `app/package.json` `version` (e.g. `2.0.32-sg.1`) before a
    release. The update channel (`config.update`, `publish`) already points at

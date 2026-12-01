@@ -9,6 +9,7 @@ const { Bank } = require('./bank.js');
 const { classify } = require('./detect.js');
 const { discoverFromRegistry } = require('./discover.js');
 const { swap, revert } = require('./swap.js');
+const { readSeed, entryDir } = require('./bundle.js');
 
 const APPDATA_AW = path.join(process.env.APPDATA, 'Achievement Watcher');
 const CFG_DIR  = path.join(APPDATA_AW, 'cfg');
@@ -19,6 +20,14 @@ const LOG_FILE      = path.join(APPDATA_AW, 'logs', 'dll-manager.log');
 async function log(line) {
   const stamp = new Date().toISOString();
   await fs.appendFile(LOG_FILE, `[${stamp}] ${line}\n`).catch(() => {});
+}
+
+// The user's bank plus whatever bundled DLLs this build ships with.
+async function loadBank() {
+  await fs.mkdir(CFG_DIR, { recursive: true });
+  const bank = await Bank.load(BANK_FILE);
+  await bank.mergeSeed(readSeed());
+  return bank;
 }
 
 async function loadRegistry() {
@@ -59,7 +68,7 @@ async function getFreeSpace(folder) {
 }
 
 async function scanLibrary() {
-  const bank = await Bank.load(BANK_FILE);
+  const bank = await loadBank();
   const registry = await loadRegistry();
   const discovered = await discoverFromRegistry();
 
@@ -90,17 +99,18 @@ async function scanLibrary() {
 }
 
 async function swapGame(appid, opts = {}) {
-  const bank = await Bank.load(BANK_FILE);
+  const bank = await loadBank();
   const registry = await loadRegistry();
   const game = registry[appid];
   if (!game) throw new Error(`Unknown appid ${appid}`);
 
   const active = bank.active();
-  if (!active?.local_path) throw new Error('Bank has no active DLL entry');
+  const dir = entryDir(active);
+  if (!dir) throw new Error('Bank has no active DLL entry');
   const target = {
     ...active,
-    dllPath:         path.join(active.local_path, 'steam_api64.dll'),
-    steamclientPath: path.join(active.local_path, 'steamclient64.dll'),
+    dllPath:         path.join(dir, 'steam_api64.dll'),
+    steamclientPath: path.join(dir, 'steamclient64.dll'),
   };
 
   const result = await swap({
@@ -155,7 +165,7 @@ async function revertGame(appid) {
     success: result.ok,
     error: result.ok ? null : { code: result.error.code, userMessage: result.error.userMessage },
   });
-  const bank = await Bank.load(BANK_FILE);
+  const bank = await loadBank();
   game.dllState = await classify(path.join(game.installFolder, 'steam_api64.dll'), bank);
   await saveRegistry(registry);
   return result;
