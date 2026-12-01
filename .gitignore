@@ -7,3 +7,6 @@ temp/
 .vscode/
 Thumbs.db
 desktop.ini
+
+# Node runtime binary: fetched by scripts/fetch-node.ps1 (see BUILD.md)
+node/node.exe

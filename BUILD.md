@@ -11,6 +11,19 @@ npm run build          # -> app/dist/Achievement.Watcher.Setup.<version>.exe
 
 `npm run build` runs `electron-builder --config electron-builder.yml --publish never`.
 
+## Node runtime for the watchdog
+
+`node/node.exe` (~54 MB) is not kept in git. Fetch it once after cloning:
+
+```
+npm run fetch-node
+```
+
+This downloads the version in `node/VERSION` from nodejs.org, verifies it against
+the official `SHASUMS256.txt`, and puts `node.exe` in `node/`. The setup step
+`setup/rcedit/rcedit_node.cmd` later rebrands the installed copy as
+"Achievement Watchdog", so the repo keeps the stock, signed binary.
+
 ## Toolchain
 
 - **Node**: the app declares `engines.node ~14`. electron-builder 22 + these 2021-era
