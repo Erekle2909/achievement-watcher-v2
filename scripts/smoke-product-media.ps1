@@ -39,7 +39,28 @@ try {
         return
     }
     if ($Mode -eq 'toast') {
-        & $nodeExe $helper toast $root $evidence
+        $appID = 'io.github.xan105.achievement.watcher'
+        $null = Start-Process -FilePath $mainExe -ArgumentList '--force-renderer-accessibility' -WorkingDirectory $root -PassThru
+        $null = Wait-For 'first launch of the installed desktop app' {
+            Get-Process -Name 'Achievement Watcher' -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $mainExe -and $_.MainWindowHandle -ne 0 -and $_.Responding }
+        }
+        $windows = [Environment]::OSVersion.Version.ToString()
+        $registry = Get-ItemProperty -LiteralPath "HKCU:\Software\Classes\AppUserModelId\$appID" -ErrorAction SilentlyContinue
+        $services = @(Get-Service -Name 'Wpn*' -ErrorAction SilentlyContinue | Select-Object Name,@{n='state';e={$_.Status.ToString()}})
+        $shortcutIDs = @()
+        $startMenu = Join-Path $env:APPDATA 'Microsoft/Windows/Start Menu/Programs'
+        $shell = New-Object -ComObject Shell.Application
+        foreach ($shortcut in @(Get-ChildItem -LiteralPath $startMenu -Recurse -Filter '*Achievement Watcher*.lnk')) {
+            $folder = $shell.NameSpace($shortcut.DirectoryName)
+            $shortcutIDs += $folder.ParseName($shortcut.Name).ExtendedProperty('System.AppUserModel.ID')
+        }
+        Save-Evidence 'windows-notification-environment.json' @{ os=$windows; session=[Diagnostics.Process]::GetCurrentProcess().SessionId; registeredName=$registry.DisplayName; shortcutIDs=$shortcutIDs; notificationServices=$services }
+        $until = [DateTime]::UtcNow.AddSeconds(25)
+        do {
+            & $nodeExe $helper toast $root $evidence
+            if ($LASTEXITCODE -eq 0) { break }
+            Start-Sleep -Seconds 2
+        } while ([DateTime]::UtcNow -lt $until)
         if ($LASTEXITCODE) { throw 'The installed WinRT sender failed.' }
         $request = Get-Content (Join-Path $evidence 'toast-request.json') -Raw | ConvertFrom-Json
         $null = [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType=WindowsRuntime]
@@ -78,14 +99,14 @@ try {
         $null = Start-Process -FilePath $mainExe -ArgumentList $open -WorkingDirectory $root -PassThru
         $windowProp = [Windows.Automation.AutomationElement]::NameProperty
         $window = [Windows.Automation.PropertyCondition]::new($windowProp,'Achievements Overlay')
-        $label = [Windows.Automation.PropertyCondition]::new($windowProp,$title)
+        $titleCondition = [Windows.Automation.PropertyCondition]::new($windowProp,$title)
         $status = [Windows.Automation.PropertyCondition]::new($windowProp,'Unlocked')
         $desktop = [Windows.Automation.AutomationElement]::RootElement
         $rect = Wait-For 'an on-screen overlay row with the expected achievement and unlocked status' {
             foreach ($view in $desktop.FindAll([Windows.Automation.TreeScope]::Children,$window)) {
                 try {
                     if ((Get-Process -Id $view.Current.ProcessId).Path -ne $mainExe -or $view.Current.IsOffscreen) { continue }
-                    $text = $view.FindFirst([Windows.Automation.TreeScope]::Descendants,$label)
+                    $text = $view.FindFirst([Windows.Automation.TreeScope]::Descendants,$titleCondition)
                     $unlocked = $view.FindFirst([Windows.Automation.TreeScope]::Descendants,$status)
                     if ($text -and $unlocked -and !$text.Current.IsOffscreen -and $text.Current.BoundingRectangle.Width -gt 0) { return $view.Current.BoundingRectangle }
                 } catch [Windows.Automation.ElementNotAvailableException] {}

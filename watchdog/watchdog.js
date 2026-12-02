@@ -153,21 +153,17 @@ var app = {
       if (isWinRTAvailable() === true && self.options.notification_transport.winRT === true) debug.log('[Toast] will use WinRT');
       else if (self.options.notification_transport.toast) debug.warn('[Toast] will use PowerShell');
 
-      self.toastID = self.options.notification_advanced.appID || 'io.github.xan105.achievement.watcher';
-      if (self.options.notification_transport.toast) debug.log('[Toast] will use appid: "' + self.toastID + '"');
-      getStartApps.isValidAUMID(self.toastID)
-        .then((res) => {
-          if (!res) {
-            if (self.options.notification_transport.toast) debug.warn('[Toast] which is not a valid AUMID !');
-            if (!self.options.notification_advanced.iconPrefetch) {
-              self.options.notification_advanced.iconPrefetch = true;
-              debug.warn('[Toast] Forcing iconPrefetch to true so you will have achievement icon');
-            }
-          } else {
-            if (self.options.notification_transport.toast) debug.log('[Toast] which is a valid AUMID');
-          }
-        })
-        .catch(() => {});
+      const override = self.options.notification_advanced.appID;
+      self.toastID = (typeof override === 'string' && override.trim()) || 'io.github.xan105.achievement.watcher';
+      if (self.options.notification_transport.toast) {
+        debug.log('[Toast] will use appid: "' + self.toastID + '"');
+        // get-startapps checks UWP package!app identifiers synchronously.
+        // The installed Win32 shortcut registers a desktop AppUserModelID.
+        if (self.toastID.includes('!') && !getStartApps.isValidAUMID(self.toastID)) {
+          debug.warn('[Toast] Unrecognized UWP AppUserModelID: ' + self.toastID);
+          self.options.notification_advanced.iconPrefetch = true;
+        }
+      }
 
       try {
         const configDir = path.dirname(cfg_file.option);
@@ -199,9 +195,10 @@ var app = {
       self.watch_lumaPlay();
       debug.log('Waiting for achievements...');
     } catch (err) {
+      console.error('Watchdog startup failed:', err);
       debug.error(err);
       instance.unlock();
-      process.exit();
+      process.exit(1);
     }
   },
   watch: function (i, dir, options) {

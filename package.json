@@ -2,7 +2,7 @@
   "name": "achievement-watcher-smart-goldberg",
   "version": "2.1.1",
   "private": true,
-  "description": "Achievement Watcher (darktakayanagi 2.0.32 release, reconstructed) + Smart Goldberg in-app DLL manager",
+  "description": "Achievement Watcher for Windows with a local achievement library, notifications and Smart Goldberg game-file controls.",
   "license": "LGPL-3.0-only",
   "scripts": {
     "test": "cd watchdog && node --test *.test.js && cd dllManager && node --test && cd ../../app/parser && node --test && cd ../util && node --test",

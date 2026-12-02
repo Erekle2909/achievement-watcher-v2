@@ -135,9 +135,10 @@ function Launch-And-Check([string]$Phase, [string]$GameId) {
     # The main window is exposed after both Electron ready-to-show and the renderer's components-loaded event.
     # Use the packaged daemon's standalone entry point when no daemon was started by the UI.
     if (-not (Installed-Process $nodeExe)) {
-        $daemon = Start-Process -FilePath $nodeExe -ArgumentList 'watchdog.js' -WorkingDirectory (Join-Path $installedRoot 'watchdog') -WindowStyle Hidden -PassThru
+        $daemon = Start-Process -FilePath $nodeExe -ArgumentList 'watchdog.js' -WorkingDirectory (Join-Path $installedRoot 'watchdog') -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $evidence "$Phase-watchdog.stdout.log") -RedirectStandardError (Join-Path $evidence "$Phase-watchdog.stderr.log")
     }
     $null = Wait-Until "$Phase watchdog startup" {
+        if ($daemon -and $daemon.HasExited) { throw "Installed watchdog exited with $($daemon.ExitCode) during $Phase startup." }
         (Installed-Process $nodeExe) -and (Test-Path -LiteralPath $awLog) -and
             (Select-String -Path $awLog -Pattern 'Waiting for achievements' -Quiet)
     }
@@ -337,6 +338,11 @@ obsConsent=false
             Copy-Item -Destination (Join-Path $evidence 'independent-obs-startup.log') -ErrorAction SilentlyContinue
     }
     if (Test-Path -LiteralPath $awLog) { Copy-Item -LiteralPath $awLog -Destination (Join-Path $evidence 'watchdog.log') -ErrorAction SilentlyContinue }
+    $rendererLog = Join-Path $userData 'logs/renderer.log'
+    if (Test-Path -LiteralPath $rendererLog) {
+        Select-String -LiteralPath $rendererLog -Pattern 'failure|failed|error|opening.*window|notification|schema' |
+            ForEach-Object Line | Select-Object -Last 60 | Set-Content (Join-Path $evidence 'renderer-diagnostics.log')
+    }
     foreach ($owned in @($obsProcess, $sentinel)) {
         if ($owned -and -not $owned.HasExited) { $owned.Kill() }
     }

@@ -94,6 +94,11 @@ async function video() {
     assert(frames >= 6 && redFrames >= 2 && greenFrames >= 2, 'Decoded clip did not contain the moving desktop fixture.');
   } finally {
     await observer.disconnect();
+    await media.enableObs(false);
+    const stopped = execFileSync('powershell.exe', ['-NoProfile', '-Command', "(@(Get-Process obs64 -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $env:AW_MEDIA_OBS }).Count)"],
+      { env: { ...process.env, AW_MEDIA_OBS: exe }, windowsHide: true, encoding: 'utf8' }).trim();
+    assert.equal(stopped, '0', 'The product-owned recorder continued running after opting out.');
+    write('video-disabled', { ownedRecorderCount: Number(stopped) });
   }
 }
 

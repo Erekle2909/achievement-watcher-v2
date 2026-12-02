@@ -12,6 +12,7 @@ internal class ToastRequest {
 
 internal class WindowsToast {
     private static int Main(string[] args) {
+        string stage = "reading toast payload";
         try {
             Console.InputEncoding = new UTF8Encoding(false);
             var request = new JavaScriptSerializer().Deserialize<ToastRequest>(Console.In.ReadToEnd());
@@ -21,12 +22,15 @@ internal class WindowsToast {
             if (args.Length == 1 && args[0] == "--validate") return 0;
             var notification = new ToastNotification(doc);
             if (!String.IsNullOrEmpty(request.tag)) { notification.Tag = request.tag; notification.Group = request.tag; }
+            stage = "creating notifier for " + request.appID;
             var notifier = ToastNotificationManager.CreateToastNotifier(request.appID);
+            stage = "reading Windows notification settings for " + request.appID;
             if (notifier.Setting != NotificationSetting.Enabled) throw new InvalidOperationException("Windows notifications: " + notifier.Setting);
+            stage = "showing toast for " + request.appID;
             notifier.Show(notification);
             return 0;
         } catch (Exception error) {
-            Console.Error.WriteLine(error.Message);
+            Console.Error.WriteLine(stage + ": " + error.Message);
             return 1;
         }
     }

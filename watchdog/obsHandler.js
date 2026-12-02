@@ -1,17 +1,13 @@
-const { execSync, spawn } = require('child_process');
+const { execFileSync, spawn } = require('child_process');
 const OBSWebSocket = require('obs-websocket-js').OBSWebSocket;
 const obs = new OBSWebSocket();
-const fetch = require('node-fetch');
 const fs = require('fs');
 const path = require('path');
-const os = require('os');
 const debug = require('./util/log.js');
-const unzipper = require('unzipper');
 const crypto = require('crypto');
-const { ensureAwSetup, noAutoUpdate } = require('./obsSetup.js');
+const { ensureAwSetup, setIni, profileParameters } = require('./obsSetup.js');
 
-const zipUrl = 'https://github.com/obsproject/obs-studio/releases/download/32.0.2/OBS-Studio-32.0.2-Windows-x64.zip';
-const expectedSize = 175 * 1024 * 1024;
+const { hasPortableObs, installPortableObs } = require('./obsInstall.js');
 const extractFolder = path.join(process.env.APPDATA, 'Achievement Watcher', 'obs');
 // Our OBS runs with --portable, so its settings live inside its own folder and
 // never touch an OBS the user installed (profiles, scenes, websocket port).
@@ -24,7 +20,7 @@ const settings_file = path.join(obs_path, 'plugin_config/obs-websocket', 'config
 let config;
 let obsCheckInterval = null;
 let isEnabled = false;
-let isInstalled = false;
+let installing = null;
 let videoOptions = {};
 
 obs.on('ConnectionOpened', () => {
@@ -45,11 +41,7 @@ async function switchProfileAndSceneCollection() {
 function watchObs() {
   if (obsCheckInterval !== null) return;
   obsCheckInterval = setInterval(() => {
-    if (isRunning()) {
-      connectToObs();
-      return;
-    }
-    startObs();
+    startObs().catch(error => debug.error(error.message));
   }, 30000);
 }
 
@@ -66,7 +58,7 @@ async function tryConnect() {
   let attempt = 0;
   if (obs.connected) return;
 
-  while (attempt < maxRetries) {
+  while (isEnabled && attempt < maxRetries) {
     try {
       if (!obs.connected) {
         const address = 'ws://127.0.0.1:' + config.server_port;
@@ -80,6 +72,7 @@ async function tryConnect() {
       }
 
       await sleep(5000); // wait a bit after connecting
+      if (!isEnabled) return;
       await switchProfileAndSceneCollection();
       const { outputActive } = await obs.call('GetReplayBufferStatus');
       if (!outputActive) await obs.call('StartReplayBuffer');
@@ -97,8 +90,7 @@ async function tryConnect() {
       if (attempt < maxRetries) {
         await sleep(5000); // wait before retrying
       } else {
-        debug.error('Failed to connect to OBS after 6 attempts. Restarting OBS');
-        startObs(true);
+        throw new Error('OBS replay setup failed after six attempts: ' + e.message);
       }
     }
   }
@@ -115,6 +107,26 @@ function deleteCrashFile() {
   }
 }
 
+function writeIniSettings(file, parameters) {
+  const before = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+  const after = parameters.reduce((text, [section, key, value]) => setIni(text, section, key, value), before);
+  if (before !== after) {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, after, 'utf8');
+  }
+}
+
+function preparePortableProfile() {
+  // OBS builds the replay output when it loads the profile. Changing RecRB over
+  // WebSocket after that point leaves the first session without a replay output.
+  const global = [['General', 'EnableAutoUpdates', 'false'], ['General', 'FirstRun', 'true'],
+    ['Basic', 'Profile', 'AW'], ['Basic', 'ProfileDir', 'AW'], ['Basic', 'ConfigOnNewProfile', 'false']];
+  for (const name of ['user.ini', 'global.ini']) writeIniSettings(path.join(obs_path, name), global);
+  writeIniSettings(path.join(obs_path, 'basic/profiles/AW/basic.ini'),
+    [['General', 'Name', 'AW'], ...profileParameters(videoOptions)]);
+}
+
+
 // obs-websocket settings of our OBS: on, our own port, a random password.
 function checkSettings() {
   try {
@@ -130,16 +142,6 @@ function checkSettings() {
     server_port: WS_PORT,
     server_password: config.server_password || crypto.randomBytes(12).toString('hex'),
   };
-  // OBS writes these files on exit, so this runs only while it is stopped.
-  for (const ini of ['global.ini', 'user.ini']) {
-    const file = path.join(obs_path, ini);
-    const before = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
-    const after = noAutoUpdate(before);
-    if (after !== before) {
-      fs.mkdirSync(obs_path, { recursive: true });
-      fs.writeFileSync(file, after, 'utf8');
-    }
-  }
   if (Object.keys(wanted).every((k) => config[k] === wanted[k])) return;
   config = { ...config, ...wanted };
   fs.mkdirSync(path.dirname(settings_file), { recursive: true });
@@ -151,9 +153,18 @@ const OBS_ARGS = ['--portable', '--multi', '--minimize-to-tray', '--disable-upda
 // PowerShell filter for obs64.exe processes started from our folder only.
 const ourObsFilter = `Get-Process obs64 -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq '${obs_exe.replace(/'/g, "''")}' }`;
 
+function ownedProcessCommand(command) {
+  return execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', command],
+    { windowsHide: true, timeout: 15000, encoding: 'utf8' });
+}
+
+function stopOwnedObs() {
+  ownedProcessCommand(ourObsFilter + ' | ForEach-Object { if (!$_.HasExited) { $_.Kill(); if (!$_.WaitForExit(8000)) { throw "OBS did not exit" } } }');
+}
+
 function isRunning() {
   try {
-    const output = execSync(`powershell.exe -NoProfile -Command "@(${ourObsFilter}).Count"`);
+    const output = ownedProcessCommand('@(' + ourObsFilter + ').Count');
     return parseInt(output.toString().trim(), 10) > 0;
   } catch (err) {
     debug.error('Error checking running processes:', err);
@@ -205,74 +216,35 @@ async function recordGame(game) {
 async function enableObs(state = true, consent = false, options = {}) {
   isEnabled = state;
   videoOptions = options || {};
-  if (!state) return;
-  if (!consent && getFolderSize(extractFolder) < expectedSize) {
+  if (!state) {
+    clearInterval(obsCheckInterval);
+    obsCheckInterval = null;
+    if (obs.connected) await obs.disconnect();
+    if (fs.existsSync(obs_exe) && isRunning()) stopOwnedObs();
+    return;
+  }
+  if (!consent && !hasPortableObs(extractFolder)) {
     isEnabled = false;
     debug.log('Video souvenir is on, but downloading OBS Studio was not approved; skipping it.');
     return;
   }
   try {
-    await downloadAndExtract();
+    if (!installing) installing = installPortableObs(extractFolder).finally(() => { installing = null; });
+    await installing;
   } catch (err) {
     isEnabled = false;
     debug.error(`Video souvenir disabled: could not download OBS Studio (${err.message})`);
   }
 }
 
-function getFolderSize(folderPath) {
-  let total = 0;
-
-  if (!fs.existsSync(folderPath)) return 0;
-
-  const files = fs.readdirSync(folderPath);
-
-  for (const file of files) {
-    const fullPath = path.join(folderPath, file);
-    const stats = fs.statSync(fullPath);
-
-    if (stats.isDirectory()) {
-      total += getFolderSize(fullPath);
-    } else {
-      total += stats.size;
-    }
-  }
-
-  return total;
-}
-
-async function downloadAndExtract() {
-  if (isInstalled) return;
-  if (getFolderSize(extractFolder) >= expectedSize) {
-    isInstalled = true;
-    return;
-  }
-  fs.mkdirSync(extractFolder, { recursive: true });
-  debug.log('OBS not found, downloading...');
-  const res = await fetch(zipUrl);
-  if (!res.ok) throw new Error(`Failed to download: ${res.statusText}`);
-  await new Promise((resolve, reject) => {
-    res.body
-      .pipe(unzipper.Extract({ path: extractFolder }))
-      .on('close', resolve)
-      .on('error', reject);
-  });
-  debug.log('OBS downloaded and ready to use.');
-  isInstalled = true;
-}
-
 async function startObs(kill = false) {
   if (!isEnabled) return;
   checkSettings();
 
-  while (true) {
-    if (isRunning()) {
-      if (!kill) break;
-      try {
-        execSync(`powershell.exe -NoProfile -Command "${ourObsFilter} | Stop-Process -Force"`);
-      } catch (e) {
-        debug.error(`Could not stop OBS Studio: ${e.message}`);
-      }
-    }
+  const running = isRunning();
+  if (!running || kill) {
+    if (running) stopOwnedObs();
+    preparePortableProfile();
     deleteCrashFile();
 
     // --disable-updater: our OBS is a pinned copy; its own updater asks on
@@ -287,11 +259,10 @@ async function startObs(kill = false) {
     obs.on('error', (err) => debug.error(`Could not start OBS Studio: ${err.message}`));
     obs.unref(); // Let it run independently
     debug.log('Started OBS minimized.');
-    break;
   }
   await sleep(2000);
   await connectToObs();
-  watchObs();
+  if (isEnabled) watchObs();
 }
 
 async function setRecordPath(dir) {
@@ -310,14 +281,15 @@ async function setRecordResolution() {
     const width = primary.getBounds().width;
     const height = primary.getBounds().height;
     const displayID = await obs.call('GetSceneItemId', { sceneName: 'AW', sourceName: 'AW display capture' });
-    const outputActive = await obs.call('GetReplayBufferStatus');
+    const { outputActive } = await obs.call('GetReplayBufferStatus');
     if (outputActive) {
       await obs.call('StopReplayBuffer');
-    }
-    while (true) {
-      const s = await obs.call('GetOutputList');
-      if (!s.outputs[0].outputActive && !s.outputs[1].outputActive && !s.outputs[2].outputActive) break;
-      await sleep(500);
+      const deadline = Date.now() + 10000;
+      while ((await obs.call('GetReplayBufferStatus')).outputActive) {
+        if (!isEnabled) return;
+        if (Date.now() >= deadline) throw new Error('Timed out pausing the replay buffer to update its resolution.');
+        await sleep(250);
+      }
     }
     await obs.call('SetVideoSettings', { baseWidth: width, baseHeight: height, outputHeight: height, outputWidth: width });
     let t = {};
@@ -336,7 +308,7 @@ async function setRecordResolution() {
     debug.log('OBS settings initialized');
   } catch (e) {
     debug.warn(e);
-    await obs.call('StartReplayBuffer');
+    if (isEnabled && !(await obs.call('GetReplayBufferStatus')).outputActive) await obs.call('StartReplayBuffer');
   }
 }
 

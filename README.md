@@ -1,10 +1,10 @@
 # Achievement Watcher
 
-Achievement Watcher displays achievements saved by PC games and shows notifications when a game unlocks one. This Windows x64 fork builds on the original project by Xan105 and the 2.x work by Darktakayanagi.
+Achievement Watcher displays achievements from supported local PC game saves and can notify you when those files record an unlock. Supported sources include Goldberg and GSE JSON, CODEX, 3DM and TENOKE INI files, and local Epic and GOG emulator saves. Live tracking requires a supported save source. A game's Steam store listing supplies metadata. This Windows x64 fork builds on the original project by Xan105 and the 2.x work by Darktakayanagi.
 
 ## Install and try it
 
-1. Download the Windows x64 installer from [releases](https://github.com/Erekle2909/achievement-watcher-v2/releases). A verification-branch build is a development candidate. Its installer and checksum are attached to the corresponding GitHub Actions run.
+1. Choose a [published Windows release](https://github.com/Erekle2909/achievement-watcher-v2/releases) or the [2.1.1 verification builds](https://github.com/Erekle2909/achievement-watcher-v2/actions/workflows/build-windows.yml?query=branch%3Averification%2F2.1.1). To try a candidate, open a successful run and download its **windows-x64-candidate** artifact.
 2. If a checksum is provided, run `Get-FileHash -Algorithm SHA256 -LiteralPath ".\Achievement.Watcher.Setup.2.1.1.exe"` in the download folder and compare the result with `SHA256SUMS.txt`. Unsigned candidates show **Unknown publisher** in Windows. The Actions artifact also includes the Authenticode status.
 3. Open Achievement Watcher, select the folders containing your achievement saves in **Settings**, then use **Settings → Debug** to send a test notification. The watchdog must be running for live unlock notifications.
 4. Use **Add Game** to select the game installation folder. Steam metadata can be retrieved without a Steam Web API key. Existing keys remain supported. Network access is needed to fetch missing metadata and artwork.

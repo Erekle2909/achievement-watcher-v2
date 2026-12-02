@@ -97,7 +97,7 @@
     <script>
       let overlayLang = 'english';
       let currentConfigName = null;
-      let isLoading = false;
+      let renderGeneration = 0;
       const headers = document.querySelectorAll('thead th');
       // Track sorting for status and achievement only
       let sortState = {
@@ -130,7 +130,8 @@
         if (!input) return 'Hidden';
         if (typeof input === 'string') return input.trim() || 'Hidden';
         if (typeof input === 'object') {
-          return input[lang] || input.english || Object.values(input).find((v) => typeof v === 'string' && v.trim() !== '') || 'Hidden';
+          const localized = [input[lang], input.english, ...Object.values(input)].find((value) => typeof value === 'string' && value.trim());
+          return localized ? localized.trim() : 'Hidden';
         }
         return 'Hidden';
       }
@@ -164,19 +165,13 @@
       }
 
       async function loadTableData(game) {
-        if (!game || isLoading) return;
-        isLoading = true;
-
+        const generation = ++renderGeneration;
+        currentConfigName = game;
         const tableBody = document.querySelector('#overlayTableBody');
-        const achievementsDataObj = game.achievements || game.achievement.list;
+        const achievementsDataObj = game?.achievements || game?.achievement?.list;
         const lang = overlayLang;
-
-        if (!Array.isArray(achievementsDataObj)) {
-          isLoading = false;
-          return;
-        }
-
-        tableBody.innerHTML = '';
+        tableBody.replaceChildren();
+        if (!Array.isArray(achievementsDataObj)) return;
         const uniqueAchievements = new Set();
 
         headers.forEach((header, i) => {
@@ -194,7 +189,7 @@
             if (!headers[i].hasClick) {
               headers[i].addEventListener('click', () => {
                 sortState.achievement = cycleSortState(sortState.achievement);
-                loadTableData(game);
+                loadTableData(currentConfigName);
               });
               headers[i].hasClick = true;
             }
@@ -202,15 +197,15 @@
             if (!headers[i].hasClick) {
               headers[i].addEventListener('click', () => {
                 sortState.status = cycleSortState(sortState.status);
-                loadTableData(game);
+                loadTableData(currentConfigName);
               });
               headers[i].hasClick = true;
             }
         });
 
-        const sortedAchievements = sortAchievements(achievementsDataObj);
+        const sortedAchievements = sortAchievements(achievementsDataObj.filter((item) => typeof item?.name === 'string' && item.name));
         for (const achievement of sortedAchievements) {
-          if (!achievement.name || uniqueAchievements.has(achievement.name)) return;
+          if (uniqueAchievements.has(achievement.name)) continue;
           uniqueAchievements.add(achievement.name);
 
           const displayName = getSafeLocalizedText(achievement.displayName, lang);
@@ -218,33 +213,45 @@
           const iconGray = achievement.icon_gray || achievement.icongray;
           const icon = achievement.icon || iconGray;
 
-          let imagePath = await window.api.fetchIcon(iconGray, game.appid);
-          let status = `<span style="color: red; font-weight: bold;">Locked</span>`;
-          let earnedTimeText = '';
-          let progressText = '';
-
-          if (achievement.Achieved) {
-            imagePath = await window.api.fetchIcon(icon, game.appid);
-            status = `<span style="color: green; font-weight: bold;">Unlocked</span>`;
-            earnedTimeText = `<br>${formatTimestamp(achievement.UnlockTime)}`;
-          }
-
+          const row = tableBody.insertRow();
+          const imageCell = row.insertCell();
+          imageCell.className = 'image';
+          const nameCell = row.insertCell();
+          nameCell.className = 'displayName';
+          const title = document.createElement('strong');
+          title.textContent = displayName;
+          const descriptionElement = document.createElement('em');
+          descriptionElement.textContent = description;
+          const details = document.createElement('span');
+          details.className = 'description';
+          details.append(descriptionElement);
+          nameCell.append(title, document.createElement('br'), details);
           if (typeof achievement.MaxProgress === 'number' && achievement.MaxProgress > 0) {
-            progressText = `<br><span style="font-size: 0.85em; color: var(--aw-text-3);">Progress: ${
-              achievement.Achieved ? achievement.MaxProgress : achievement.CurProgress
-            } / ${achievement.MaxProgress}</span>`;
+            const progress = document.createElement('small');
+            const current = achievement.Achieved ? achievement.MaxProgress : achievement.CurProgress ?? 0;
+            progress.textContent = `Progress: ${current} / ${achievement.MaxProgress}`;
+            details.append(document.createElement('br'), progress);
           }
-
-          const row = document.createElement('tr');
-          row.innerHTML = `<td class="image"><img src="${imagePath}" alt="Icon" onerror="this.onerror=null; this.src='https://cdn-icons-png.flaticon.com/512/11455/11455431.png';" /></td>
-                          <td class="displayName"><strong>${displayName}</strong><br><span class="description"><em>${description}</em>${progressText}</span></td>
-                          <td class="status">${status} ${earnedTimeText}</td>
-                        `;
-          tableBody.appendChild(row);
+          const statusCell = row.insertCell();
+          statusCell.className = 'status';
+          const status = document.createElement('strong');
+          status.style.color = achievement.Achieved ? 'green' : 'red';
+          status.textContent = achievement.Achieved ? 'Unlocked' : 'Locked';
+          statusCell.append(status);
+          if (achievement.Achieved) statusCell.append(document.createElement('br'), formatTimestamp(achievement.UnlockTime));
+          const selectedIcon = achievement.Achieved ? icon : iconGray;
+          if (selectedIcon) {
+            const imagePath = await window.api.fetchIcon(selectedIcon, game.appid).catch(() => null);
+            if (generation !== renderGeneration) return;
+            if (imagePath) {
+              const image = document.createElement('img');
+              image.alt = 'Icon';
+              image.addEventListener('error', () => image.remove(), { once: true });
+              image.src = imagePath;
+              imageCell.append(image);
+            }
+          }
         }
-
-        currentConfigName = game;
-        isLoading = false;
       }
 
       window.api.onOverlay((game) => {
@@ -252,7 +259,8 @@
         const messageRow = document.getElementById('noConfigMessageRow');
 
         if (!game) {
-          tableBody.innerHTML = '';
+          renderGeneration++;
+          tableBody.replaceChildren();
           if (messageRow) messageRow.style.display = '';
           currentConfigName = null;
           return;

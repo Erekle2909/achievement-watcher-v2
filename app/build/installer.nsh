@@ -27,8 +27,15 @@
   ${EndIf}
 !macroend
 
+!macro customInstall
+  WriteRegStr SHELL_CONTEXT "Software\Classes\AppUserModelId\${APP_ID}" "DisplayName" "${PRODUCT_NAME}"
+  WriteRegStr SHELL_CONTEXT "Software\Classes\AppUserModelId\${APP_ID}" "IconUri" "$INSTDIR\watchdog\notification\icon\icon.ico"
+  WriteRegDWORD SHELL_CONTEXT "Software\Classes\AppUserModelId\${APP_ID}" "ShowInSettings" 1
+!macroend
+
 !macro customUnInstall
   ${IfNot} ${isUpdated}
+    DeleteRegKey SHELL_CONTEXT "Software\Classes\AppUserModelId\${APP_ID}"
   InitPluginsDir
   File /oname=$PLUGINSDIR\aw-remove-login.ps1 "${BUILD_RESOURCES_DIR}\close-installed-app.ps1"
   StrCpy $0 "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe"
