@@ -86,7 +86,7 @@ try {
         $null = New-Item -ItemType Directory -Path $save,$schema,$icon -Force
         $bitmap = [Drawing.Bitmap]::new(16,16)
         try { $bitmap.Save((Join-Path $icon 'fixture.png'), [Drawing.Imaging.ImageFormat]::Png) } finally { $bitmap.Dispose() }
-        $fixture = @{ appid=$id; name='Hosted overlay fixture'; source='steam'; achievement=@{total=1;list=@(
+        $fixture = @{ appid=$id; name='Hosted overlay fixture'; source='steam'; img=@{header='header';background='page_bg_generated_v6b';portrait='portrait';icon='fixture.png'}; achievement=@{total=1;list=@(
             @{name='FIRST'; displayName=$title; description='Acceptance fixture'; icon='fixture.png'; icongray='fixture.png'})} }
         [IO.File]::WriteAllText((Join-Path $schema "$id.db"),(ConvertTo-Json $fixture -Depth 6))
         $stamp = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()

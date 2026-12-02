@@ -14,6 +14,8 @@ npm.cmd run build
 
 Setup installs the two committed npm lockfiles. It verifies the pinned Node distribution SHA-256, installs its runtime and license, applies the local patches, builds the Windows native dependencies, and compiles the native Windows toast helper. It probes both toast transports using Windows' XML parser without posting a notification. The host and watchdog must run as x64.
 
+The node-gyp patch passes its checksummed Node header stream to the pinned tar 8 extractor. A fresh header cache exercises this path each time CI builds.
+
 The Electron app can be launched with `npm.cmd start`. A source launch uses the same Windows account data location as the installed app. Use a disposable Windows account for first-run, upgrade and uninstall tests. Building prunes watchdog development dependencies. Run setup again before editing dependency patches.
 
 ## Installer and verification

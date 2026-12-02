@@ -1682,7 +1682,7 @@ async function createPlaytimeWindow(info) {
     const desc = info.description;
     await getCachedData(info);
     info.description = desc;
-    info.headerUrl = await getIcon(info.game.img.header, info.appid, info.source);
+    info.headerUrl = info.game.img?.header ? await getIcon(info.game.img.header, info.appid, info.source) : null;
     playtimeWindow.once('ready-to-show', () => {
       if (playtimeWindow && !playtimeWindow.isDestroyed()) {
         playtimeWindow.showInactive();

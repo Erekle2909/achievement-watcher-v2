@@ -215,8 +215,8 @@ var app = {
 
         portrait ? $('#game-list').addClass('view-portrait') : $('#game-list').removeClass('view-portrait');
         game.id = Date.now();
-        let isPortrait = portrait && game.img.portrait;
-        let imgName = isPortrait ? game.img.portrait : game.img.header;
+        const isPortrait = portrait && game.img?.portrait;
+        const imgName = isPortrait ? game.img.portrait : game.img?.header;
         let template = `
         <li>
             <div class="game-box" tabindex="0" role="button" aria-label="${escapeMarkup(game.name)}" data-index="${game.id}" data-appid="${escapeMarkup(game.appid)}" data-time="${timeMostRecent > 0 ? timeMostRecent : 0}" ${
@@ -224,7 +224,7 @@ var app = {
         }>
               <div class="loading-overlay"><div class="content"><i class="fas fa-spinner fa-spin"></i></div></div>
               <div class="header ${isPortrait ? 'glow' : ''}" id="game-header-${escapeMarkup(game.appid)}" style="background: url('${
-          pathToFileURL(path.join(appPath, 'resources/img/loading.gif')).href
+          pathToFileURL(path.join(appPath, 'resources/img', imgName ? 'loading.gif' : 'achievement.svg')).href
         }');">
               <!-- Play Button -->
               <div class="play-button"><i class="fas fa-play"></i></div>
@@ -261,6 +261,7 @@ var app = {
           summaryPending = true;
           requestAnimationFrame(updateSummary);
         }
+        if (!imgName) return;
         setTimeout(() => {
           const el = $(`#game-header-${game.appid}`);
           if (game.source === 'RPCS3 Emulator') {
@@ -622,7 +623,7 @@ var app = {
 
     $('#home').fadeOut(function () {
       $('body').fadeIn().css('background', 'var(--aw-page-bg)'); // theme.css
-      if (game.img.background) {
+      if (game.img?.background) {
         ipcRenderer
           .invoke('fetch-icon', game.img.background, game.steamappid || game.appid, game.steamappid ? 'steam' : normalizeSource(game.source))
           .then((localPath) => {
@@ -641,8 +642,9 @@ var app = {
         $('#achievement .wrapper > .header').removeAttr('data-system');
       }
 
-      if (game.img.icon) {
-        const iconEl = $('#achievement .wrapper > .header .title .icon');
+      const iconEl = $('#achievement .wrapper > .header .title .icon');
+      iconEl.css('background', '');
+      if (game.img?.icon) {
         iconEl.css('background', `url('${pathToFileURL(path.join(appPath, 'resources/img/loading.gif')).href}')`);
         ipcRenderer
           .invoke('fetch-icon', game.img.icon, game.steamappid || game.appid, game.steamappid ? 'steam' : normalizeSource(game.source))

@@ -16,6 +16,7 @@ const steamID = require(path.join(appPath, 'util/steamID.js'));
 const steamLanguages = require(path.join(appPath, 'locale/steam.json'));
 const sse = require(path.join(appPath, 'parser/sse.js'));
 const communitySchema = require(path.join(appPath, 'parser/steamCommunitySchema.js'));
+const parseCachedSteamSchema = require('./cachedSteamSchema.js');
 const htmlParser = require('node-html-parser');
 const fs = require('fs');
 
@@ -188,7 +189,7 @@ module.exports.getCachedData = (cfg) => {
   try {
     let filePath = path.join(`${cache}`, `${cfg.appID}.db`);
     if (fs.existsSync(filePath)) {
-      result = JSON.parse(fs.readFileSync(filePath));
+      result = parseCachedSteamSchema(fs.readFileSync(filePath, 'utf8'));
     }
   } catch (err) {
     if (err.code) throw `Could not load Steam data: ${err.code} - ${err.message}`;
@@ -748,7 +749,7 @@ async function GetMissingData(data, lang = 'english') {
     let updatedImgs, updatedDesc;
     if (Object.values(data.img).some((im) => !im)) {
       updated = true;
-      updatedImgs = await ipcRenderer.invoke('get-steam-data', { appid: data.appid, type: 'common' });
+      updatedImgs = (await ipcRenderer.invoke('get-steam-data', { appid: data.appid, type: 'common' })) || {};
       data.img.header = data.img.header || updatedImgs.header || 'header';
       data.img.background = data.img.background || updatedImgs.background || 'page_bg_generated_v6b';
       data.img.portrait = data.img.portrait || updatedImgs.portrait || 'portrait';
