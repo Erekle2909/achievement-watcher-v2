@@ -2,6 +2,7 @@
 import ctypes as ct
 from ctypes import wintypes as wt
 import os
+import msvcrt
 from pathlib import Path
 import subprocess
 import sys
@@ -78,10 +79,17 @@ def run():
         startup = Startup()
         startup.cb = ct.sizeof(startup)
         startup.desktop = r"winsta0\default"
-        checked(start(limited, str(executable), command, None, None, False, 0x08000000, None, None,
-                      ct.byref(startup), ct.byref(child)))
-        if wait(child.process, 180000) != 0:
-            raise RuntimeError("The standard-user notification check did not complete within three minutes.")
+        output = Path(os.environ["GITHUB_WORKSPACE"]) / "artifacts/product-media/restricted-shell.log"
+        with open(output, "wb") as log, open(os.devnull, "rb") as stdin:
+            os.set_inheritable(log.fileno(), True)
+            os.set_inheritable(stdin.fileno(), True)
+            startup.flags = 0x100  # STARTF_USESTDHANDLES
+            startup.stdin = msvcrt.get_osfhandle(stdin.fileno())
+            startup.stdout = startup.stderr = msvcrt.get_osfhandle(log.fileno())
+            checked(start(limited, str(executable), command, None, None, True, 0x08000000, None, str(executable.parent),
+                          ct.byref(startup), ct.byref(child)))
+            if wait(child.process, 180000) != 0:
+                raise RuntimeError("The standard-user notification check did not complete within three minutes.")
         code = wt.DWORD()
         checked(exit_code(child.process, ct.byref(code)))
         return code.value

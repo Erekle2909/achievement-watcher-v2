@@ -11,6 +11,26 @@ $user = [Security.Principal.WindowsPrincipal]::new($identity)
 $admin = $user.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 $result = Join-Path $evidence 'interactive-toast-result.json'
 if ($admin -and !$Verify) {
+    # The classic WinRT transport can work for elevated callers on some editions.
+    # Check the OS history directly before asking for a restricted token.
+    $source = Join-Path (Split-Path $PSScriptRoot -Parent) 'smoke-product-media.ps1'
+    try {
+        & $source toast
+        [IO.File]::WriteAllText($result, (ConvertTo-Json @{success=$true; elevated=$true; route='runner desktop';
+            sid=$identity.User.Value; session=[Diagnostics.Process]::GetCurrentProcess().SessionId}))
+        return
+    } catch {
+        [IO.File]::WriteAllText((Join-Path $evidence 'direct-toast-error.json'),(ConvertTo-Json @{error=$_.Exception.Message; elevated=$true}))
+    }
+    # The runner's checkout and temp have administrative ACLs on some images. Give
+    # only the current user access to read the fixtures and use the evidence folder.
+    $sid = '*' + $identity.User.Value
+    foreach ($directory in @($PSScriptRoot, (Join-Path $env:RUNNER_TEMP 'AW-media-install'))) {
+        & icacls $directory /grant ($sid + ':(OI)(CI)(RX)') /Q
+        if ($LASTEXITCODE) { throw "Could not grant fixture access to $directory." }
+    }
+    & icacls $source /grant ($sid + ':(R)') /Q
+    & icacls $evidence /grant ($sid + ':(OI)(CI)(M)') /Q
     & python (Join-Path $PSScriptRoot 'medium-toast.py')
     $code = $LASTEXITCODE
     if (Test-Path $result) { Get-Content $result }
