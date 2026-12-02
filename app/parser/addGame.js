@@ -4,6 +4,7 @@
 // Pure Node (built-ins) so the core is unit-testable; the IPC layer wires it to Electron.
 const path = require('path');
 const fsp = require('fs/promises');
+const { randomUUID } = require('node:crypto');
 
 // "https://store.steampowered.com/app/620/..." | "620" -> "620"; else null.
 function extractAppidFromUrl(input) {
@@ -92,11 +93,20 @@ function buildAwSchema({ appid, name, img, achievements }) {
   };
 }
 
+// Parallel imports share schema and save roots. Create their directories in
+// order so Windows never has competing recursive mkdir calls on new ancestors.
+let directoryCreation = Promise.resolve();
+function ensureImportDirectory(dir) {
+  const result = directoryCreation.then(() => fsp.mkdir(dir, { recursive: true }));
+  directoryCreation = result.catch(() => {});
+  return result;
+}
+
 // Empty save stub so steam.scan() discovers the App ID (and live tracking works once played).
 async function createStub(appid, emuPath, appDataPath) {
   const dir = path.join(appDataPath, emuPath, String(appid));
   const file = path.join(dir, 'achievements.json');
-  await fsp.mkdir(dir, { recursive: true });
+  await ensureImportDirectory(dir);
   try {
     await fsp.writeFile(file, '{}', { encoding: 'utf8', flag: 'wx' });
   } catch (err) {
@@ -108,9 +118,15 @@ async function createStub(appid, emuPath, appDataPath) {
 
 async function writeSchemaCache(appid, lang, awSchema, appDataPath) {
   const dir = path.join(appDataPath, 'steam_cache', 'schema', lang || 'english');
-  await fsp.mkdir(dir, { recursive: true });
+  await ensureImportDirectory(dir);
   const file = path.join(dir, `${appid}.db`);
-  await fsp.writeFile(file, JSON.stringify(awSchema, null, 2), 'utf8');
+  const temporary = path.join(dir, `.${appid}.${randomUUID()}.tmp`);
+  try {
+    await fsp.writeFile(temporary, JSON.stringify(awSchema, null, 2), { encoding: 'utf8', flag: 'wx', flush: true });
+    await fsp.rename(temporary, file);
+  } finally {
+    await fsp.rm(temporary, { force: true });
+  }
   return file;
 }
 

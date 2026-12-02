@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$InstallRoot)
+param([Parameter(Mandatory)][string]$InstallRoot, [switch]$RemoveStartupOnly)
 $ErrorActionPreference = 'Stop'
 $root = [IO.Path]::GetFullPath($InstallRoot).TrimEnd('\')
 $appFile = Join-Path $root 'Achievement Watcher.exe'
@@ -8,6 +8,19 @@ $runtime = Join-Path $root 'nw\watchdog.json'
 if (!(Test-Path -LiteralPath $appFile -PathType Leaf) -or
     !(Test-Path -LiteralPath $entry -PathType Leaf) -or
     !(Test-Path -LiteralPath $runtime -PathType Leaf)) { exit 0 }
+if ($RemoveStartupOnly) {
+    $launcher = [regex]::Escape((Join-Path $root 'nw\nw.exe'))
+    $command = '^\s*(?:"' + $launcher + '"|' + $launcher + ')\s+-config\s+(?:"watchdog\.json"|watchdog\.json)\s*$'
+    $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Software\Microsoft\Windows\CurrentVersion\Run', $true)
+    if ($key) {
+        try {
+            foreach ($name in $key.GetValueNames()) {
+                if ([string]$key.GetValue($name) -match $command) { $key.DeleteValue($name, $false) }
+            }
+        } finally { $key.Dispose() }
+    }
+    exit 0
+}
 # Only the bundled executable running the daemon entry is ours. Keep the
 # process handle open while checking the command line and awaiting exit.
 $allowedArgs = @('watchdog', 'watchdog.js', $entry)

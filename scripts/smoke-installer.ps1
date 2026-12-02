@@ -92,6 +92,25 @@ function Installed-Process([string]$executable) {
     $name = [IO.Path]::GetFileNameWithoutExtension($executable)
     Get-Process -Name $name -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $executable }
 }
+function Check-Startup([string]$Phase, [string]$Root, [string]$Expected = 'inspect') {
+    $runKey = Get-Item 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue
+    $launcher = Join-Path $Root 'nw/nw.exe'
+    $expectedLauncher = [IO.Path]::GetFullPath($launcher)
+    $owned = @()
+    if ($runKey) {
+        foreach ($name in $runKey.GetValueNames()) {
+            $value = [string]$runKey.GetValue($name)
+            if ($value.IndexOf($expectedLauncher,[StringComparison]::OrdinalIgnoreCase) -ge 0) {
+                if ($value -notmatch '(?i)-config\s+"?watchdog\.json"?(?:\s|$)') { throw "Unexpected startup arguments for Achievement Watcher during $Phase." }
+                $owned += $name
+            }
+        }
+    }
+    if (($Expected -eq 'enabled' -and $owned.Count -ne 1) -or ($Expected -eq 'disabled' -and $owned.Count -ne 0)) {
+        throw "Expected startup $Expected during $Phase, found $($owned.Count) entries for the installed launcher."
+    }
+    Record "$Phase startup registration" @{ expectation=$Expected; entries=$owned; launcher=$expectedLauncher }
+}
 function Launch-And-Check([string]$Phase, [string]$GameId) {
     $mainExe = Join-Path $installedRoot 'Achievement Watcher.exe'
     $nodeExe = Join-Path $installedRoot 'node/node.exe'
@@ -167,6 +186,7 @@ try {
     Run-Setup $localOld
     $old = Wait-Install $PreviousVersion
     Record 'Historical installation' $old.root
+    Check-Startup 'prior install' $old.root
 
     $null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $cfg)
     $fixtureSettings = @"
@@ -227,6 +247,7 @@ obsConsent=false
     Record 'Upgrade preserved settings and path' $installedRoot
     Check-Coexistence 'after upgrade'
     Launch-And-Check 'upgrade' '919901'
+    Check-Startup 'upgraded profile opted out' $installedRoot 'disabled'
     $candidateWindow = Installed-Process (Join-Path $installedRoot 'Achievement Watcher.exe') | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
     if (-not $candidateWindow.CloseMainWindow()) { throw 'The installed application rejected a normal window close.' }
     $null = Wait-Until 'normal application quit after upgrade' { -not (Installed-Process (Join-Path $installedRoot 'Achievement Watcher.exe')) }
@@ -241,6 +262,7 @@ obsConsent=false
             -not (Test-Path -LiteralPath (Join-Path $installedRoot 'Achievement Watcher.exe'))
     } 120
     Check-Coexistence 'after uninstall'
+    Check-Startup 'after upgraded copy uninstalled' $installedRoot 'disabled'
     Record 'Uninstalled while running' $true
 
     # Keep upgrade evidence and give the next install a completely fresh application profile.
@@ -260,14 +282,17 @@ obsConsent=false
         Installed-Process $mainExe | Where-Object { $_.MainWindowHandle -ne 0 -and $_.Responding } | Select-Object -First 1
     }
     Record 'Clean profile first-run window' $freshWindow.MainWindowTitle
+    Check-Startup 'clean profile default' $installedRoot 'enabled'
     $null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $cfg)
-    [IO.File]::WriteAllText($cfg, $fixtureSettings)
+    [IO.File]::WriteAllText($cfg, $fixtureSettings.Replace('startAtLogin=false','startAtLogin=true'))
     Launch-And-Check 'clean' '919902'
+    Check-Startup 'before uninstall with startup enabled' $installedRoot 'enabled'
     Run-Setup $candidate.uninstall
     $null = Wait-Until 'clean installation uninstalled' {
         -not (Installed-Entry) -and -not (Installed-Process (Join-Path $installedRoot 'node/node.exe')) -and -not (Test-Path -LiteralPath $mainExe)
     } 120
     Check-Coexistence 'after final uninstall'
+    Check-Startup 'after clean copy uninstalled' $installedRoot 'disabled'
     [IO.File]::WriteAllText((Join-Path $recordFixture 'finish-recording'), 'finish')
     $finished = Wait-Until 'fixture OBS finalized its continuous recording' {
         $s = Read-SmokeRecording $recordFixture
@@ -276,18 +301,26 @@ obsConsent=false
     $movies = @(Get-ChildItem -LiteralPath (Join-Path $recordFixture 'video') -Filter '*.mkv' -File)
     if ($movies.Count -ne 1 -or $movies[0].Length -lt 1000) { throw 'Expected exactly one finalized recording.' }
     $wallSeconds = $finished.sampled - $finished.started
-    $encodedSeconds = $finished.frames / 15.0
+    $encodedSeconds = $finished.frames / 30.0
     if ($wallSeconds -lt 4 -or [Math]::Abs($encodedSeconds - $wallSeconds) -gt [Math]::Max(3,$wallSeconds * 0.08)) {
         throw "Recording time discontinuity: $encodedSeconds encoded seconds versus $wallSeconds wall seconds."
     }
     Copy-Item -LiteralPath $movies[0].FullName -Destination (Join-Path $evidence 'offline-color-recording.mkv')
-    Record 'Continuous offline recording' @{ encodedFrames=$finished.frames; fps=15; encodedSeconds=$encodedSeconds; wallSeconds=$wallSeconds; bytes=$movies[0].Length }
+    Record 'Continuous offline recording' @{ encodedFrames=$finished.frames; fps=30; encodedSeconds=$encodedSeconds; wallSeconds=$wallSeconds; bytes=$movies[0].Length }
     if (Get-Command ffprobe -ErrorAction SilentlyContinue) {
         $probe = (& ffprobe -v error -select_streams v:0 -count_frames -show_entries 'stream=codec_name,width,height,nb_read_frames:format=duration' -of json $movies[0].FullName) -join "`n"
         if ($LASTEXITCODE) { throw 'ffprobe could not decode the recorded stream.' }
         $verified = $probe | ConvertFrom-Json
-        if ($verified.streams.Count -ne 1 -or $verified.streams[0].codec_name -ne 'h264' -or $verified.streams[0].width -ne 320 -or $verified.streams[0].height -ne 180 -or [Math]::Abs([double]$verified.format.duration - $encodedSeconds) -gt 3) { throw 'Finalized video stream disagrees with OBS output events.' }
+        if ($verified.streams.Count -ne 1 -or $verified.streams[0].codec_name -ne 'h264' -or $verified.streams[0].width -ne 320 -or $verified.streams[0].height -ne 180 -or [Math]::Abs([int]$verified.streams[0].nb_read_frames - $finished.frames) -gt 60 -or [Math]::Abs([double]$verified.format.duration - $encodedSeconds) -gt 3) { throw 'Finalized video stream disagrees with OBS output events.' }
         [IO.File]::WriteAllText((Join-Path $evidence 'ffprobe.json'),$probe)
+    }
+    if (Get-Command ffmpeg -ErrorAction SilentlyContinue) {
+        $pixelFile = Join-Path $scratch 'first-frame.rgb'
+        & ffmpeg -hide_banner -loglevel error -i $movies[0].FullName -frames:v 1 -vf 'scale=1:1' -f rawvideo -pix_fmt rgb24 $pixelFile
+        if ($LASTEXITCODE) { throw 'Could not decode the first color fixture frame.' }
+        $rgb = [IO.File]::ReadAllBytes($pixelFile)
+        if ($rgb.Count -ne 3 -or $rgb[1] -lt 150 -or $rgb[0] -gt 80 -or $rgb[2] -gt 80) { throw 'The decoded recording did not contain the synthetic green source.' }
+        Record 'Decoded fixture RGB' ($rgb -join ',')
     }
     Record 'Acceptance' 'passed'
 } catch {

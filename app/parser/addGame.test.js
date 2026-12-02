@@ -9,11 +9,45 @@ const {
   readEmuSchema,
   buildAwSchema,
   createStub,
+  writeSchemaCache,
 } = require('./addGame.js');
 
 async function tmp() {
   return fs.mkdtemp(path.join(os.tmpdir(), 'ag-'));
 }
+
+test('a failed schema refresh leaves the previous complete cache available to readers', async t => {
+  const profile = await tmp();
+  t.after(() => fs.rm(profile, { recursive: true, force: true }));
+  const previous = { name: 'Saved schema' };
+  const file = await writeSchemaCache('620', 'english', previous, profile);
+  const writeFile = fs.writeFile;
+  t.mock.method(fs, 'writeFile', async destination => {
+    await writeFile(destination, '{', 'utf8');
+    throw Object.assign(new Error('Fixture disk write interrupted'), { code: 'ENOSPC' });
+  });
+  await assert.rejects(writeSchemaCache('620', 'english', { name: 'Replacement' }, profile), { code: 'ENOSPC' });
+  assert.deepStrictEqual(JSON.parse(await fs.readFile(file, 'utf8')), previous);
+  assert.deepStrictEqual(await fs.readdir(path.dirname(file)), ['620.db']);
+});
+
+test('parallel first imports create shared Windows directories in order', async t => {
+  const profile = await tmp();
+  t.after(() => fs.rm(profile, { recursive: true, force: true }));
+  const mkdir = fs.mkdir;
+  let creating = false;
+  t.mock.method(fs, 'mkdir', async (directory, options) => {
+    assert.equal(creating, false, 'directory creation should not overlap');
+    creating = true;
+    try {
+      return await mkdir(directory, options);
+    } finally {
+      creating = false;
+    }
+  });
+  const files = await Promise.all(['100', '101'].map(id => writeSchemaCache(id, 'english', { id }, profile)));
+  assert.deepStrictEqual(await Promise.all(files.map(async file => JSON.parse(await fs.readFile(file)))), [{id:'100'}, {id:'101'}]);
+});
 
 test('extractAppidFromUrl pulls the id from a store URL', () => {
   assert.strictEqual(extractAppidFromUrl('https://store.steampowered.com/app/620/Portal_2/'), '620');

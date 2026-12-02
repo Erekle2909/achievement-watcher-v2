@@ -12,10 +12,11 @@ function Initialize-SmokeRecording([string]$ObsRoot, [string]$FixtureDir) {
 [Basic]
 Profile=Acceptance
 ProfileDir=Acceptance
+ConfigOnNewProfile=false
 SceneCollection=Acceptance
 SceneCollectionFile=Acceptance
 [General]
-FirstRun=false
+FirstRun=true
 EnableAutoUpdates=false
 Pre19Defaults=false
 Pre21Defaults=false
@@ -40,7 +41,7 @@ BaseCY=180
 OutputCX=320
 OutputCY=180
 FPSType=0
-FPSCommon=15
+FPSCommon=30
 "@
     [IO.File]::WriteAllText((Join-Path $profile 'basic.ini'), $profileIni)
     $scene = 'Offline color fixture'
