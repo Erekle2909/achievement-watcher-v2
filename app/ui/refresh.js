@@ -37,3 +37,5 @@ function resetUI() {
   if (app.args.name) app.args.name = null;
   app.onStart();
 }
+
+module.exports = { resetUI };

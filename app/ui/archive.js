@@ -90,7 +90,7 @@
       // Durable hide + keep app.js stats in sync (exclusion.db add + gameList splice). app.js's own
       // tile removal relies on its gameElements Map, which is populated after tiles stream in and is
       // often empty -> it silently no-ops. So we remove the exact tile ourselves, robustly.
-      D.archiveGame(appid);
+      await D.archiveGame(appid);
       const li =
         (tileEl && (tileEl.closest('li') || tileEl)) ||
         document.querySelector(`#game-list .game-box[data-appid="${appid}"]`)?.closest('li');
@@ -233,9 +233,11 @@
       go.disabled = true;
       go.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Deleting…';
       try {
-        const res = await ipcRenderer.invoke('delete-game-forever', { appid });
-        await D.blacklist.remove(appid).catch(() => {}); // no longer archived; it's gone
-        rowEl?.remove();
+        const res = await ipcRenderer.invoke('delete-game-forever', { appid, token: plan.token });
+        if (res.ok) {
+          await D.blacklist.remove(appid);
+          rowEl?.remove();
+        }
         await refreshCount();
         close();
         if (res.ok) {

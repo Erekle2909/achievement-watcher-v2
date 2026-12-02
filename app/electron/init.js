@@ -10,7 +10,6 @@ const { Tray, Menu, nativeImage } = require('electron');
 app.setName('Achievement Watcher');
 app.setPath('userData', path.join(app.getPath('appData'), app.getName()));
 app.setAsDefaultProtocolClient('ach');
-const CHROMIUM_REVISION = '1108766';
 const { BrowserWindow, dialog, session, shell, ipcMain, globalShortcut } = require('electron');
 const { autoUpdater } = require('electron-updater');
 autoUpdater.autoInstallOnAppQuit = false;
@@ -19,7 +18,7 @@ const remote = require('@electron/remote/main');
 remote.initialize();
 const minimist = require('minimist');
 const { XMLParser } = require('fast-xml-parser');
-const { exec, spawn } = require('child_process');
+const { spawn } = require('child_process');
 const fs = require('fs');
 const semver = require('semver');
 const ipc = require(path.join(__dirname, 'ipc.js'));
@@ -30,7 +29,7 @@ const { fetchIcon: fetchIconEpic } = require(path.join(__dirname, '../parser/epi
 const { pathToFileURL } = require('url');
 const fetch = require('node-fetch');
 const BASE_URL = 'https://www.steamgriddb.com/api/v2';
-const API_KEY = '2a9d32ddd0bfe4e1191b4f6ff56fef60'; // TODO: remove this and load from config file
+const API_KEY = process.env.STEAMGRIDDB_API_KEY;
 
 let client; //lazyload SteamUser
 let clientLoginPromise;
@@ -107,15 +106,17 @@ manifest.config.debug = process.env.NODE_ENV === 'development' || process.defaul
 let tray;
 let puppeteerWindow = {};
 let MainWin = null;
+require('./dllControl.js').register(() => MainWin);
+ipc.setMainWindowProvider(() => MainWin);
 let progressWindow = null;
 let overlayWindow = null;
 let playtimeWindow = null;
 let notificationWindow = null;
 let isplaytimeWindowShowing = false;
-let isNotificationShowing = false;
+const notifications = require('../util/notificationQueue')(presentNotification, err => debug.warn('Notification skipped: ' + String(err)));
+let notificationInit = null;
 let isProgressWindowShowing = false;
 let isOverlayShowing = false;
-const earnedNotificationQueue = [];
 const playtimeQueue = [];
 const progressQueue = [];
 let debug = new (require('@xan105/log'))({
@@ -181,12 +182,8 @@ async function getGogData(request) {
 
   async function loginAndGetToken() {
     const REDIRECT_URI = 'https://embed.gog.com/on_login_success?origin=client';
-    const puppeteer = require('puppeteer-extra');
-    const StealthPlugin = require('puppeteer-extra-plugin-stealth');
-    puppeteer.use(StealthPlugin());
-    const ChromeLauncher = require('chrome-launcher');
-    const installedChromePath = ChromeLauncher.Launcher.getInstallations()[0];
-    const chromiumPath = fs.existsSync(installedChromePath) ? installedChromePath : (await ensureChromium()).executablePath;
+    const puppeteer = require('puppeteer-core');
+    const chromiumPath = await browserExecutable();
     const browser = await puppeteer.launch({
       headless: false,
       executablePath: chromiumPath,
@@ -586,15 +583,14 @@ ipcMain.on('capture-screen', async (event, { image, game, name }) => {
 ipcMain.on('close-notification-window', async (event) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   if (!win || win.isDestroyed()) return;
+  if (win === progressWindow || win === playtimeWindow) { win.close(); return; }
+  if (win !== notificationWindow) return;
   if (win.isVisible() && !app.isQuitting) {
     win.hide();
     await new Promise((r) => setTimeout(r, 50));
   }
-  isNotificationShowing = false;
-  if (earnedNotificationQueue.length > 0) {
-    showNotificationWindow(earnedNotificationQueue.shift());
-    return;
-  } else if (configJS.general.closeToTray) return;
+  await notifications.dismiss();
+  if (notifications.busy || configJS.general.closeToTray) return;
   win.close();
 });
 
@@ -604,8 +600,7 @@ ipcMain.on('close-puppeteer', async (event, arg) => {
 });
 
 ipcMain.on('get-store-link', async (event, arg) => {
-  if (arg.source == 'gog') event.returnValue = await getGogData({ appid: arg.appid, type: 'store' });
-  event.returnValue = null;
+  event.returnValue = arg.source === 'gog' ? await getGogData({ appid: arg.appid, type: 'store' }) : null;
 });
 
 ipcMain.handle('get-steam-data', async (event, arg) => {
@@ -665,6 +660,7 @@ ipcMain.on('get-title-from-epic-id', async (event, arg) => {
 });
 
 ipcMain.on('get-images-for-game', async (event, arg) => {
+  if (!API_KEY) { event.returnValue = {}; return; }
   const gameName = arg.name;
   try {
     const searchRes = await fetch(`${BASE_URL}/search/autocomplete/${encodeURIComponent(gameName)}`, {
@@ -674,6 +670,7 @@ ipcMain.on('get-images-for-game', async (event, arg) => {
     const searchData = await searchRes.json();
     const game = searchData.data[0];
     if (!game) {
+      event.returnValue = {};
       debug.log('Game not found');
       return;
     }
@@ -699,6 +696,7 @@ ipcMain.on('get-images-for-game', async (event, arg) => {
     };
     event.returnValue = links;
   } catch (err) {
+    event.returnValue = {};
     console.error('❌ Error:', err.message);
   }
 });
@@ -797,18 +795,19 @@ function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+let ownedWatchdog = null;
 function startWatchdog() {
-  const wd = spawn(
-    path.join(manifest.config.debug ? path.join(__dirname, '../../') : path.dirname(process.execPath), 'nw/nw.exe'),
-    ['-config', 'watchdog.json'],
-    {
-      cwd: path.join(manifest.config.debug ? path.join(__dirname, '../../') : path.dirname(process.execPath), 'nw/'),
-      detached: true,
-      stdio: 'ignore',
-      shell: false,
-    }
-  );
-  wd.unref(); // Let it run independently
+  if (ownedWatchdog) return;
+  const root = manifest.config.debug ? path.resolve(__dirname, '../..') : path.dirname(process.execPath);
+  const child = spawn(path.join(root, 'node/node.exe'), ['watchdog.js'], {
+    cwd: path.join(root, 'watchdog'),
+    detached: true, windowsHide: true, stdio: 'ignore',
+  });
+  ownedWatchdog = child;
+  const release = () => { if (ownedWatchdog === child) ownedWatchdog = null; };
+  child.once('error', (err) => { debug.warn('Could not start watchdog: ' + err.message); release(); });
+  child.once('exit', release);
+  child.unref();
 }
 
 async function captureScreen(game, name, image) {
@@ -911,31 +910,27 @@ async function stylizeBackground(imageUrl, appid, source = 'steam') {
   }
 }
 
-async function ensureChromium() {
-  const { BrowserFetcher } = require('puppeteer');
-  const chromium = path.join(process.env['APPDATA'], 'Achievement Watcher', 'Chromium');
-  const fetcher = new BrowserFetcher({ path: chromium });
-  const revisionInfo = fetcher.revisionInfo(CHROMIUM_REVISION);
-  if (revisionInfo.local) return revisionInfo;
-  const info = await fetcher.download(CHROMIUM_REVISION);
-  return info;
+async function browserExecutable() {
+  const installed = require('chrome-launcher').Launcher.getInstallations().find(candidate => fs.existsSync(candidate));
+  if (installed) return installed;
+  const { Browser, install } = require('@puppeteer/browsers');
+  const { PUPPETEER_REVISIONS } = require('puppeteer-core');
+  const browser = await install({ browser: Browser.CHROME, buildId: PUPPETEER_REVISIONS.chrome,
+    cacheDir: path.join(userData, 'Chromium') });
+  return browser.executablePath;
 }
 
 async function startPuppeteer(headless = true, strip = false) {
   try {
-    const puppeteer = require('puppeteer-extra');
-    const StealthPlugin = require('puppeteer-extra-plugin-stealth');
-    puppeteer.use(StealthPlugin());
-    const ChromeLauncher = require('chrome-launcher');
-    const installedChromePath = ChromeLauncher.Launcher.getInstallations()[0];
-    const chromiumPath = fs.existsSync(installedChromePath) ? installedChromePath : (await ensureChromium()).executablePath;
+    const puppeteer = require('puppeteer-core');
+    const chromiumPath = await browserExecutable();
     if (!puppeteerWindow.browser)
       puppeteerWindow.browser = await puppeteer.launch({
-        headless: headless ? 'new' : false,
+        headless,
         executablePath: chromiumPath,
         args: ['--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-extensions'],
       });
-    if (!puppeteerWindow.context) puppeteerWindow.context = await puppeteerWindow.browser.createIncognitoBrowserContext();
+    if (!puppeteerWindow.context) puppeteerWindow.context = await puppeteerWindow.browser.createBrowserContext();
     if (!puppeteerWindow.pagesc) {
       puppeteerWindow.pagesc = await puppeteerWindow.context.newPage();
     }
@@ -1146,7 +1141,7 @@ function searchForSteamAppId(info = { name: '' }) {
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
-      sandbox: false, // preloads require() app modules; Electron 20+ sandboxes by default
+      sandbox: true,
       backgroundThrottling: false,
     },
   });
@@ -1234,7 +1229,8 @@ async function createMainWindow(show = true) {
       if (MainWin.isMinimized()) MainWin.restore();
       if (!MainWin.isVisible()) {
         MainWin.show();
-        MainWin.setOverlayIcon(getStatusTrayIcon(tray.status === 'true').circle, '');
+        const statusIcon = getStatusTrayIcon(tray?.status === 'true');
+        if (statusIcon) MainWin.setOverlayIcon(nativeImage.createFromPath(statusIcon.circle), '');
       }
       setTimeout(() => {
         MainWin.focus();
@@ -1245,8 +1241,10 @@ async function createMainWindow(show = true) {
     options.show = false;
     options.webPreferences = {
       devTools: manifest.config.debug || false,
-      nodeIntegration: true,
-      contextIsolation: false,
+      nodeIntegration: false,
+      contextIsolation: true,
+      sandbox: false, // trusted preload loads the local parser; the page has no Node or IPC bridge
+      preload: path.join(__dirname, 'mainPreload.js'),
       webviewTag: false,
       v8CacheOptions: manifest.config.debug ? 'none' : 'code',
       enableRemoteModule: true,
@@ -1299,17 +1297,24 @@ async function createMainWindow(show = true) {
       callback({ cancel: false, requestHeaders: details.requestHeaders });
     });
 
-    //External open links
-    const openExternal = function (event, url) {
-      if (!url.startsWith('file:///')) {
-        event.preventDefault();
-        shell.openExternal(url).catch(() => {});
-      }
+    const openLink = (value) => {
+      try {
+        const url = new URL(value);
+        if (url.protocol === 'https:' || ['ms-settings:quiethours', 'ms-settings:notifications'].includes(url.href)) {
+          shell.openExternal(url.href).catch((err) => debug.warn(err.message));
+        }
+      } catch {}
     };
-    MainWin.webContents.on('will-navigate', openExternal); //a href
-    MainWin.webContents.on('new-window', openExternal); //a href target="_blank"
+    const libraryURL = pathToFileURL(path.join(app.getAppPath(), 'view/app.html')).href;
+    MainWin.webContents.on('will-navigate', (event, url) => {
+      if (url === libraryURL) return;
+      event.preventDefault();
+      openLink(url);
+    });
+    MainWin.webContents.setWindowOpenHandler(({ url }) => { openLink(url); return { action: 'deny' }; });
 
-    MainWin.loadFile(manifest.config.window.view);
+    const mainWindow = MainWin;
+    const mainContents = mainWindow.webContents;
 
     const isReady = [
       new Promise(function (resolve) {
@@ -1318,13 +1323,15 @@ async function createMainWindow(show = true) {
         }); //Window is loaded and ready to be drawn
       }),
       new Promise(function (resolve) {
-        ipcMain.handleOnce('components-loaded', () => {
-          return resolve();
-        }); //Wait for custom event
+        mainContents.ipc.on('components-loaded', (event) => {
+          if (event.senderFrame === mainContents.mainFrame) resolve();
+        });
       }),
     ];
 
+    mainWindow.loadFile(manifest.config.window.view);
     Promise.all(isReady).then(() => {
+      if (mainWindow.isDestroyed()) return;
       if (show) {
         MainWin.show();
         MainWin.focus();
@@ -1343,12 +1350,13 @@ async function createMainWindow(show = true) {
           callback(false);
         });
       }
-      setInterval(() => {
+      const pollStatus = setInterval(() => {
         checkWatchdogStatus(async (running) => {
           if (MainWin && MainWin.isVisible() && !MainWin.isMinimized()) MainWin.webContents.send('watchdog-status', running);
           if (configJS.general.closeToTray) await updateTrayStatus(running);
         });
       }, 5000);
+      mainWindow.once('closed', () => clearInterval(pollStatus));
     });
 
     MainWin.on('close', (event) => {
@@ -1410,7 +1418,7 @@ async function createOverlayWindow(info) {
         preload: path.join(__dirname, '../overlayPreload.js'),
         additionalArguments: [`--isDev=${app.isDev ? 'true' : 'false'}`, `--userDataPath=${userData}`],
         contextIsolation: true,
-        sandbox: false, // preloads require() app modules; Electron 20+ sandboxes by default
+        sandbox: true,
         nodeIntegration: false,
         devTools: manifest.config.debug || false,
         backgroundThrottling: false,
@@ -1473,9 +1481,17 @@ async function createOverlayWindow(info) {
   }
 }
 
-async function initNotificationWindow(reset = false) {
-  if (notificationWindow && !reset) return;
-  if (notificationWindow) {
+function initNotificationWindow(reset = false) {
+  if (notificationInit && !reset) return notificationInit;
+  const previous = notificationInit || Promise.resolve();
+  const writing = previous.catch(() => {}).then(() => createNotificationWindow(reset));
+  notificationInit = writing;
+  return writing.finally(() => { if (notificationInit === writing) notificationInit = null; });
+}
+
+async function createNotificationWindow(reset) {
+  if (notificationWindow && !notificationWindow.isDestroyed() && !reset) return;
+  if (notificationWindow && !notificationWindow.isDestroyed()) {
     const old = notificationWindow;
     notificationWindow = null;
     old.close();
@@ -1543,39 +1559,43 @@ async function initNotificationWindow(reset = false) {
       preload: path.join(__dirname, '../overlayPreload.js'),
       additionalArguments: [`--isDev=${app.isDev ? 'true' : 'false'}`, `--userDataPath=${userData}`],
       contextIsolation: true,
-      sandbox: false, // preloads require() app modules; Electron 20+ sandboxes by default
+      sandbox: true,
       nodeIntegration: false,
       backgroundThrottling: false,
     },
   });
-  notificationWindow.isReady = false;
+  const created = notificationWindow;
+  created.once('closed', () => { if (notificationWindow === created) notificationWindow = null; });
   notificationWindow.setAlwaysOnTop(true, 'screen-saver');
   notificationWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   notificationWindow.setFullScreenable(false);
   notificationWindow.setFocusable(false);
   setTimeout(() => {
-    notificationWindow.setIgnoreMouseEvents(true, { forward: true });
+    if (!created.isDestroyed()) created.setIgnoreMouseEvents(true, { forward: true });
   }, 50);
   notificationWindow.webContents.on('console-message', (e, level, message, line, sourceID) => {
     debug.log(message, sourceID, line);
   });
-  notificationWindow.loadFile(presetHtml);
+
   notificationWindow.scale = scale;
   notificationWindow.duration = duration;
-  notificationWindow.webContents.once('did-finish-load', () => {
-    notificationWindow.isReady = true;
-  });
+  try {
+    await created.loadFile(presetHtml);
+  } catch (err) {
+    if (!created.isDestroyed()) created.destroy();
+    throw err;
+  }
 }
 
-async function showNotificationWindow(info) {
-  if (isNotificationShowing) {
-    earnedNotificationQueue.push(info);
-    return;
-  }
-  isNotificationShowing = true;
+function showNotificationWindow(info) {
+  return notifications.push(info);
+}
+
+async function presentNotification(info) {
   await initNotificationWindow();
   await getCachedData(info);
   const ach = info.game.achievement.list.find((ac) => ac.name == info.ach);
+  if (!ach) throw new Error('Achievement is absent from the current schema');
   const message = {
     name: info.game.name,
     displayName: ach.displayName || '',
@@ -1593,16 +1613,11 @@ async function showNotificationWindow(info) {
         : toastAudio.getCustom();
   }
 
-  if (!notificationWindow.isReady) {
-    await new Promise((resolve) => {
-      notificationWindow.webContents.once('did-finish-load', resolve);
-    });
-  }
   debug.log(`Showing chromium notification window for ${message.name}: ${message.displayName}`);
   notificationWindow.showInactive();
   //notificationWindow.webContents.send('set-window-scale', notificationWindow.scale);
   notificationWindow.webContents.send('set-animation-scale', (configJS.overlay?.duration ?? 1) * 0.01);
-  setTimeout(() => captureScreen(message.name, message.displayName), 250 * (configJS.overlay?.duration * 0.01) ?? 1);
+  setTimeout(() => captureScreen(message.name, message.displayName).catch(err => debug.warn(String(err))), 250 * Number(configJS.overlay.duration) * 0.01);
   notificationWindow.webContents.send('show-notification', {
     game: message.name,
     displayName: message.displayName,
@@ -1614,7 +1629,8 @@ async function showNotificationWindow(info) {
   });
 
   createOverlayWindow({ appid: info.appid, action: 'refresh' });
-  player.play({ path: soundFile });
+  if (soundFile) player.play({ path: soundFile }).catch((err) => debug.warn(err.message));
+
 }
 
 async function createPlaytimeWindow(info) {
@@ -1649,7 +1665,7 @@ async function createPlaytimeWindow(info) {
         preload: path.join(__dirname, '../overlayPreload.js'),
         additionalArguments: [`--isDev=${app.isDev ? 'true' : 'false'}`, `--userDataPath=${userData}`],
         contextIsolation: true,
-        sandbox: false, // preloads require() app modules; Electron 20+ sandboxes by default
+        sandbox: true,
         nodeIntegration: false,
         backgroundThrottling: false,
       },
@@ -1679,7 +1695,7 @@ async function createPlaytimeWindow(info) {
         });
       }
     });
-    ipcMain.once('close-playtime-window', () => {
+    playtimeWindow.webContents.ipc.once('close-playtime-window', () => {
       if (playtimeWindow && !playtimeWindow.isDestroyed()) {
         playtimeWindow.close();
       }
@@ -1732,7 +1748,7 @@ async function createProgressWindow(info) {
         preload: path.join(__dirname, '../overlayPreload.js'),
         additionalArguments: [`--isDev=${app.isDev ? 'true' : 'false'}`, `--userDataPath=${userData}`],
         contextIsolation: true,
-        sandbox: false, // preloads require() app modules; Electron 20+ sandboxes by default
+        sandbox: true,
         nodeIntegration: false,
         backgroundThrottling: false,
       },
@@ -1793,7 +1809,7 @@ function getPresetDimensions(presetFolder) {
 
 function shouldQuitApp() {
   const noMain = !MainWin;
-  const noNotifications = !isNotificationShowing && earnedNotificationQueue.length === 0;
+  const noNotifications = !notifications.busy;
   const noOverlay = !isOverlayShowing;
   const noProgress = !isProgressWindowShowing && progressQueue.length === 0;
   const noPlaytime = !isplaytimeWindowShowing && playtimeQueue.length === 0;
@@ -1831,14 +1847,14 @@ function parseArgs(args) {
           app.quit();
           break;
         }
-      initNotificationWindow();
+      initNotificationWindow().catch(err => debug.warn(String(err)));
       createMainWindow(false);
       break;
     case 'main':
     default:
       checkForUpdates();
       checkResources();
-      initNotificationWindow();
+      initNotificationWindow().catch(err => debug.warn(String(err)));
       createMainWindow();
       break;
   }
@@ -1990,15 +2006,11 @@ async function updateTrayStatus(running) {
   if (!iconPath) return;
   tray.setImage(iconPath.img);
   MainWin?.setIcon(iconPath.img);
-  MainWin.setOverlayIcon(nativeImage.createFromPath(iconPath.circle), '');
+  MainWin?.setOverlayIcon(nativeImage.createFromPath(iconPath.circle), '');
 }
 
 try {
   if (app.requestSingleInstanceLock() !== true) app.quit();
-
-  autoUpdater.on('update-available', async (info) => {
-    await checkDownloadedUpdate(info);
-  });
 
   autoUpdater.on('update-downloaded', async (info) => {
     await checkDownloadedUpdate(info);
@@ -2015,30 +2027,14 @@ try {
     .on('window-all-closed', function () {
       if (shouldQuitApp()) app.quit();
     })
-    .on('before-quit', async (event) => {
-      await startEngines();
-      if (configJS.watchdog.keepRunning && !configJS.general.closeToTray) return;
-      try {
-        const command = `powershell -Command "Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'node.exe' -and $_.CommandLine -like '*watchdog*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }"`;
-
-        exec(command, (error, stdout, stderr) => {
-          if (error) {
-            console.error(`Error killing process: ${error.message}`);
-            return;
-          }
-          if (stderr) {
-            console.error(`PowerShell error: ${stderr}`);
-            return;
-          }
-          console.log(`Processes with description containing 'Achievement Watchdog' killed.`);
-        });
-      } catch (e) {
-        debug.log(e);
-      }
+    .on('before-quit', () => {
+      app.isQuitting = true;
+      if (ownedWatchdog && configJS?.watchdog?.keepRunning === false) ownedWatchdog.kill();
     })
     .on('web-contents-created', (event, contents) => {
-      contents.on('new-window', (event, url) => {
-        event.preventDefault();
+      contents.setWindowOpenHandler(() => ({ action: 'deny' }));
+      contents.on('will-frame-navigate', (navigation) => {
+        if (!navigation.isMainFrame && contents.getURL().startsWith('file:')) navigation.preventDefault();
       });
     })
     .on('second-instance', async (event, argv, cwd) => {

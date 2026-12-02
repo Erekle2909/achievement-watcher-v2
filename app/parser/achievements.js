@@ -19,6 +19,7 @@ module.exports.initDebug = ({ isDev, userDataPath }) => {
     return;
   }
   userDir.setUserDataPath(userDataPath);
+  watchdog.setUserDataPath(userDataPath);
   gog.initDebug({ isDev, userDataPath });
   epic.initDebug({ isDev, userDataPath });
   steam.initDebug({ isDev, userDataPath });
@@ -405,7 +406,7 @@ module.exports.makeList = async (option, callbackProgress, onGame = () => {}) =>
         }
         if (game && game.achievement && game.achievement.total > 0) {
           result.push(game);
-          requestAnimationFrame(() => onGame?.(game));
+          onGame(game);
 
           debug.log(`[${game.appid}] ${game.name} took ${(endTime - startTime) / 1000} seconds.`);
         }

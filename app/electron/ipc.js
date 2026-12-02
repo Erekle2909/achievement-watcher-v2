@@ -12,6 +12,27 @@ achievementsJS.initDebug({ isDev: app.isDev || false, userDataPath: app.getPath(
 const settingsJS = require(path.join(__dirname, '../settings.js'));
 settingsJS.setUserDataPath(app.getPath('userData'));
 const { getSteamUsersList } = require(path.join(__dirname, '../parser/steam.js'));
+const { randomUUID } = require('crypto');
+const { getUserExclusion } = require('../parser/blacklist.js');
+const languages = new Set(require('../locale/steam.json').map((lang) => lang.api));
+const pendingDeletes = new WeakMap();
+const pickedFolders = new WeakMap();
+let getMainWindow = () => null;
+module.exports.setMainWindowProvider = (provider) => { getMainWindow = provider; };
+
+function requireLibrary(event) {
+  const contents = getMainWindow()?.webContents;
+  const page = pathToFileURL(path.join(app.getAppPath(), 'view/app.html')).href;
+  if (!contents || event.sender !== contents || event.senderFrame !== contents.mainFrame || event.senderFrame.url !== page) {
+    throw new Error('This operation requires the library window');
+  }
+  return contents;
+}
+
+async function archivedPlan(appid) {
+  if (!(await getUserExclusion()).some(id => String(id) === String(appid))) throw new Error('Restore or archive state changed');
+  return gameManage.planDelete(appid, { appDataPath: app.getPath('userData') });
+}
 
 // Handler for renderer process
 ipcMain.handle('get-app-name', () => {
@@ -42,34 +63,48 @@ ipcMain.on('fetch-icon', async (event, url, appid) => {
 
 // Archive/Delete: preview what a permanent delete would remove (for the confirm dialog).
 ipcMain.handle('plan-delete-game', async (event, { appid }) => {
-  return gameManage.planDelete(appid, { appDataPath: app.getPath('userData') });
+  const contents = requireLibrary(event);
+  const plan = await archivedPlan(appid);
+  const token = randomUUID();
+  pendingDeletes.set(contents, { token, plan, expires: Date.now() + 300000 });
+  return { ...plan, token };
 });
 
 // Execute permanent delete: emulator save folders -> Recycle Bin (shell.trashItem),
 // AW steam_cache -> removed. Runs in main so trashItem is available.
-ipcMain.handle('delete-game-forever', async (event, { appid }) => {
-  const plan = await gameManage.planDelete(appid, { appDataPath: app.getPath('userData') });
+ipcMain.handle('delete-game-forever', async (event, { appid, token }) => {
+  const contents = requireLibrary(event);
+  const pending = pendingDeletes.get(contents);
+  pendingDeletes.delete(contents);
+  if (!pending || token !== pending.token || Date.now() > pending.expires) throw new Error('Preview the deletion again');
+  const plan = await archivedPlan(appid);
+  if (JSON.stringify(plan) !== JSON.stringify(pending.plan)) throw new Error('Files changed; preview the deletion again');
   return gameManage.deleteGameData(appid, { plan, trash: (p) => shell.trashItem(p) });
 });
 
 // "+ Add game": pick the game's folder.
-ipcMain.handle('pick-game-path', async () => {
-  const win = BrowserWindow.getFocusedWindow();
+ipcMain.handle('pick-game-path', async (event) => {
+  const contents = requireLibrary(event);
+  const win = BrowserWindow.fromWebContents(contents);
   const r = await dialog.showOpenDialog(win, {
     title: 'Select your game folder (the one with steam_settings)',
     properties: ['openDirectory'],
   });
   if (r.canceled || !r.filePaths.length) return { canceled: true };
+  pickedFolders.set(contents, r.filePaths[0]);
   return { folder: r.filePaths[0] };
 });
 
 // Detect App ID + achievement schema from the folder, seed AW so the game shows at 0%.
 ipcMain.handle('add-game', async (event, { folder, manualAppid, lang }) => {
-  lang = lang || 'english';
+  const contents = requireLibrary(event);
+  if (pickedFolders.get(contents) !== folder || typeof folder !== 'string') throw new Error('Choose the game folder again');
+  lang = languages.has(lang) ? lang : settingsJS.load().achievement.lang;
   const plan = await addGame.planAddGame(folder);
   const appid = plan.appid || addGame.extractAppidFromUrl(manualAppid || '');
   if (!appid) return { needAppid: true, name: plan.name };
   if (!plan.achievements || !plan.achievements.length) return { noAchievements: true, appid, name: plan.name };
+  pickedFolders.delete(contents);
 
   // Clean name from the Steam store API (reliable, keyless); artwork from the standard CDN
   // filenames resolved by App ID (AW builds the CDN URLs). Achievement list is the crack's.

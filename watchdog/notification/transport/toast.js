@@ -1,6 +1,6 @@
 'use strict';
 
-const toast = require('powertoast');
+const toast = require('../../native/toast.js');
 const player = require('node-wav-player');
 const path = require('path');
 

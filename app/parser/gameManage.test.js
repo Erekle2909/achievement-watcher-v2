@@ -36,6 +36,10 @@ test('planDelete lists save folders + cache files', async () => {
   assert.ok(plan.cacheFiles.some((f) => f.endsWith('data' + path.sep + '2215430.db')));
 });
 
+test('deletion requires a positive, bounded Steam App ID', async () => {
+  for (const id of ['', '0', 'abc', '999999999999']) await assert.rejects(planDelete(id), /Steam App ID/);
+});
+
 test('deleteGameData trashes save folders + rm cache, aggregates errors', async () => {
   const { roots, appData } = await scaffold();
   const plan = await planDelete('2215430', { roots, appDataPath: appData });

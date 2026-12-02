@@ -1,5 +1,6 @@
 'use strict';
 const fs = require('fs/promises');
+const { writeJson } = require('./atomic');
 
 class Bank {
   constructor(filePath, data) {
@@ -15,7 +16,7 @@ class Bank {
     } catch (err) {
       if (err.code !== 'ENOENT') throw err;
       data = { active: null, dlls: [], known_good_hashes: [], known_crack_hashes: [] };
-      await fs.writeFile(filePath, JSON.stringify(data, null, 2));
+      await writeJson(filePath, data);
     }
     if (!Array.isArray(data.dlls)) data.dlls = [];
     if (!Array.isArray(data.known_good_hashes)) data.known_good_hashes = [];
@@ -90,7 +91,7 @@ class Bank {
   }
 
   async _save() {
-    await fs.writeFile(this._file, JSON.stringify(this._data, null, 2));
+    await writeJson(this._file, this._data);
   }
 }
 

@@ -1,16 +1,19 @@
 {
   "name": "achievement-watcher-smart-goldberg",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "private": true,
   "description": "Achievement Watcher (darktakayanagi 2.0.32 release, reconstructed) + Smart Goldberg in-app DLL manager",
   "license": "LGPL-3.0-only",
   "scripts": {
-    "test": "cd watchdog && node --test obsSetup.test.js && cd dllManager && node --test && cd ../../app/parser && node --test && cd ../util && node --test",
+    "test": "cd watchdog && node --test *.test.js && cd dllManager && node --test && cd ../../app/parser && node --test && cd ../util && node --test",
     "setup": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup-dev.ps1",
     "fetch-node": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/fetch-node.ps1",
     "start": "cd app && npm start",
     "build": "cd app && npm run build",
     "apply-to-install": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/apply-to-install.ps1",
     "snapshot-install": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/snapshot-install.ps1"
+  },
+  "engines": {
+    "node": "24.x"
   }
 }

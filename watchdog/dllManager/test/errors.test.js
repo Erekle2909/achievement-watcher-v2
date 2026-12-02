@@ -15,7 +15,7 @@ test('GameRunningError has correct code and userMessage template', () => {
 test('AvQuarantineError interpolates installFolder', () => {
   const err = new AvQuarantineError({ installFolder: 'F:\\Games\\X' });
   assert.strictEqual(err.code, 'AV_QUARANTINE');
-  assert.match(err.userMessage, /Add \*\*F:\\Games\\X\*\* to Defender/);
+  assert.ok(err.userMessage.includes('F:\\Games\\X'));
   assert.strictEqual(err.remediation.docUrl,
     'https://learn.microsoft.com/en-us/defender-endpoint/configure-exclusions-microsoft-defender-antivirus');
 });
@@ -34,7 +34,7 @@ test('DiskFullError includes required bytes in message', () => {
 test('HashMismatchError preserves backup path', () => {
   const err = new HashMismatchError({ backupPath: '.backup-goldberg-20260419' });
   assert.strictEqual(err.code, 'HASH_MISMATCH');
-  assert.match(err.userMessage, /Backup preserved/);
+  assert.match(err.userMessage, /checksum verification/);
   assert.ok(err.meta.backupPath.includes('.backup-goldberg'));
 });
 

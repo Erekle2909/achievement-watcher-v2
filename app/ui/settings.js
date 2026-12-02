@@ -6,9 +6,10 @@ const path = require('path');
 const appPath = remote.app.getAppPath();
 const obsConsent = require(path.join(appPath, 'util/obsConsent.js'));
 let listeningHotkey = false;
-let keysDown = new Set();
+let keysDown = new Map();
 let keys = '';
-let holdingKeysCheck = null;
+const watchdogDir = remote.app.isPackaged ? path.dirname(remote.app.getPath('exe')) : path.dirname(appPath);
+const { parseHotkey } = require(path.join(watchdogDir, 'watchdog', 'shortcutKeys.js'));
 
 (function ($, window, document) {
   $(function () {
@@ -162,28 +163,22 @@ let holdingKeysCheck = null;
 
     window.addEventListener('keydown', (e) => {
       if (!listeningHotkey) return;
-      keysDown.add(normalizeKey(e));
-      keys = Array.from(keysDown).join(' + ');
+      keysDown.set(e.code || e.key, normalizeKey(e));
+      keys = Array.from(keysDown.values()).join(' + ');
       $('#hotkey').text(keys);
       e.preventDefault();
     });
 
     window.addEventListener('keyup', (e) => {
       if (!listeningHotkey) return;
-      keysDown.delete(normalizeKey(e));
-      holdingKeysCheck = setTimeout(() => {
-        if (keysDown.size > 0) {
-          console.log(keys);
-          keys = Array.from(keysDown).join(' + ');
-          $('#hotkey').text(keys);
-        }
-      }, 250);
+      keysDown.delete(e.code || e.key);
       if (keysDown.size === 0) {
         listeningHotkey = false;
       }
     });
 
     $('#btn-hotkey-edit').click(function () {
+      keysDown.clear();
       listeningHotkey = true;
       $('#hotkey').text('...');
     });
@@ -230,6 +225,11 @@ let holdingKeysCheck = null;
 
     $('#btn-settings-save').click(function () {
       let self = $(this);
+      if (!parseHotkey($('#hotkey').text())) {
+        remote.dialog.showMessageBoxSync({ type: 'warning', title: 'Overlay shortcut',
+          message: 'Choose one key, optionally combined with Ctrl, Alt, Shift, or the Windows key.' });
+        return;
+      }
       self.css('pointer-events', 'none');
 
       app.config.overlay.hotkey = $('#hotkey').text();
@@ -655,62 +655,12 @@ let holdingKeysCheck = null;
         });
     });
 
-    $('#gntp_test').click(function () {
-      let self = $(this);
-      self.css('pointer-events', 'none');
-
-      const ws = new WebSocket('ws://localhost:8082');
-      ws.onerror = (err) => {
-        ws.close();
-        self.css('pointer-events', 'initial');
-        remote.dialog.showMessageBoxSync({
-          type: 'error',
-          title: 'WebSocket Connection Error',
-          message: 'Notification Test Failure.',
-          detail: 'Error in connection establishment: net::ERR_CONNECTION_REFUSED\nIs Watchdog Running ?',
-        });
-      };
-
-      ws.onopen = () => {
-        ws.onmessage = (evt) => {
-          try {
-            let res = JSON.parse(evt.data);
-            if (res.cmd === 'gntp-test') {
-              if (res.success === true) {
-                ws.close();
-                self.css('pointer-events', 'initial');
-              } else if (res.success === false && res.error) {
-                throw res.error;
-              } else {
-                throw 'Unexpected response';
-              }
-            } else {
-              throw 'Unexpected response';
-            }
-          } catch (err) {
-            ws.close();
-            self.css('pointer-events', 'initial');
-            remote.dialog.showMessageBoxSync({
-              type: 'error',
-              title: 'Unexpected Error',
-              message: 'Notification Test Failure.',
-              detail: `${err}`,
-            });
-          }
-        };
-        try {
-          ws.send(JSON.stringify({ cmd: 'gntp-test' }));
-        } catch (err) {
-          ws.close();
-          self.css('pointer-events', 'initial');
-          remote.dialog.showMessageBoxSync({
-            type: 'error',
-            title: 'Unexpected Error',
-            message: 'Notification Test Failure.',
-            detail: `${err}`,
-          });
-        }
-      };
+    $('#gntp_test').click(async function () {
+      const button = $(this);
+      button.css('pointer-events', 'none');
+      try { await ipcRenderer.invoke('test-native-notification', 'gntp'); }
+      catch (error) { remote.dialog.showMessageBoxSync({ type: 'error', message: 'Notification test failed.', detail: String(error) }); }
+      finally { button.css('pointer-events', 'initial'); }
     });
 
     $('#chromium_playtime_test').click(async function () {
@@ -734,61 +684,14 @@ let holdingKeysCheck = null;
       });
       dummy.setFullScreen(true);
 
-      setTimeout(() => {
-        const ws = new WebSocket('ws://localhost:8082');
-        ws.onerror = (err) => {
-          ws.close();
-          dummy.close();
-          remote.dialog.showMessageBoxSync({
-            type: 'error',
-            title: 'WebSocket Connection Error',
-            message: 'Notification Test Failure.',
-            detail: 'Error in connection establishment: net::ERR_CONNECTION_REFUSED\nIs Watchdog Running ?',
-          });
-        };
-
-        ws.onopen = () => {
-          ws.onmessage = (evt) => {
-            try {
-              let res = JSON.parse(evt.data);
-              if (res.cmd === 'toast-test') {
-                if (res.success === true) {
-                  ws.close();
-                  setTimeout(() => {
-                    dummy.close();
-                  }, 7000);
-                } else if (res.success === false && res.error) {
-                  throw res.error;
-                } else {
-                  throw 'Unexpected response';
-                }
-              } else {
-                throw 'Unexpected response';
-              }
-            } catch (err) {
-              ws.close();
-              dummy.close();
-              remote.dialog.showMessageBoxSync({
-                type: 'error',
-                title: 'Unexpected Error',
-                message: 'Notification Test Failure.',
-                detail: `${err}`,
-              });
-            }
-          };
-          try {
-            ws.send(JSON.stringify({ cmd: 'toast-test' }));
-          } catch (err) {
-            ws.close();
-            dummy.close();
-            remote.dialog.showMessageBoxSync({
-              type: 'error',
-              title: 'Unexpected Error',
-              message: 'Notification Test Failure.',
-              detail: `${err}`,
-            });
-          }
-        };
+      setTimeout(async () => {
+        try {
+          await ipcRenderer.invoke('test-native-notification', 'toast');
+          setTimeout(() => dummy?.close(), 7000);
+        } catch (error) {
+          dummy?.close();
+          remote.dialog.showMessageBoxSync({ type: 'error', message: 'Notification test failed.', detail: String(error) });
+        }
       }, 500);
     });
 

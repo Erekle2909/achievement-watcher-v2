@@ -20,136 +20,22 @@ const template = `
     </ul>
 `;
 
-export default class titleBar extends HTMLElement {
-  constructor() {
-    super();
-
-    this.attachShadow({ mode: 'open' }).innerHTML = template;
-
-    this.closeBtn = this.shadowRoot.querySelector('#btn-close');
-    this.maximizeBtn = this.shadowRoot.querySelector('#btn-maximize');
-    this.settingsBtn = this.shadowRoot.querySelector('#btn-settings');
-    this.minimizeBtn = this.shadowRoot.querySelector('#btn-minimize');
-    this.watchdogBtn = this.shadowRoot.querySelector('#start-watchdog');
+module.exports = function mountTitleBar(host) {
+  const shadow = host.attachShadow({ mode: 'open' });
+  shadow.innerHTML = template;
+  const button = (name) => shadow.getElementById(name);
+  for (const [id, channel] of [['btn-close', 'win-close'], ['btn-maximize', 'win-maximize'], ['btn-minimize', 'win-minimize'], ['start-watchdog', 'start-watchdog']]) {
+    button(id).addEventListener('click', () => ipcRenderer.invoke(channel));
   }
-
-  /* Life Cycle */
-  connectedCallback() {
-    this.closeBtn.addEventListener('click', this.close.bind(this));
-    this.maximizeBtn.addEventListener('click', this.maximize.bind(this));
-    this.settingsBtn.addEventListener('click', this.settings.bind(this));
-    this.minimizeBtn.addEventListener('click', this.minimize.bind(this));
-    this.watchdogBtn.addEventListener('click', this.start_watchdog.bind(this));
-
-    const defaults = [ipcRenderer.invoke('win-isMinimizable'), ipcRenderer.invoke('win-isMaximizable')];
-
-    Promise.allSettled(defaults).then((promises) => {
-      const [isMinimizable, isMaximizable] = promises;
-
-      if (isMinimizable.value === true) this.setAttribute('minimizable', '');
-      if (isMaximizable.value === true) this.setAttribute('maximizable', '');
-
-      this.update();
-    });
+  button('btn-settings').addEventListener('click', () => host.dispatchEvent(new CustomEvent('open-settings')));
+  Object.defineProperty(host, 'inSettings', {
+    get: () => host.hasAttribute('insettings'),
+    set(on) {
+      host.toggleAttribute('insettings', on);
+      for (const id of ['btn-settings', 'start-watchdog']) button(id).style.pointerEvents = on ? 'none' : 'initial';
+    },
+  });
+  for (const [id, channel] of [['btn-minimize', 'win-isMinimizable'], ['btn-maximize', 'win-isMaximizable']]) {
+    ipcRenderer.invoke(channel).then(enabled => { button(id).style.display = enabled ? 'inline-block' : 'none'; });
   }
-
-  disconnectedCallback() {
-    this.closeBtn.removeEventListener('click', this.close.bind(this));
-    this.maximizeBtn.removeEventListener('click', this.maximize.bind(this));
-    this.settingsBtn.removeEventListener('click', this.settings.bind(this));
-    this.minimizeBtn.removeEventListener('click', this.minimize.bind(this));
-  }
-
-  /* Update */
-
-  static get observedAttributes() {
-    return ['maximizable', 'minimizable', 'insettings'];
-  }
-
-  attributeChangedCallback(name, oldValue, newValue) {
-    this.update();
-  }
-
-  update() {
-    if (this.hasAttribute('maximizable')) {
-      this.maximizeBtn.style['display'] = 'inline-block';
-    } else {
-      this.maximizeBtn.style['display'] = 'none';
-    }
-
-    if (this.hasAttribute('minimizable')) {
-      this.minimizeBtn.style['display'] = 'inline-block';
-    } else {
-      this.minimizeBtn.style['display'] = 'none';
-    }
-
-    if (this.hasAttribute('insettings')) {
-      this.settingsBtn.style['pointer-events'] = 'none';
-      this.watchdogBtn.style['pointer-events'] = 'none';
-    } else {
-      this.settingsBtn.style['pointer-events'] = 'initial';
-      this.watchdogBtn.style['pointer-events'] = 'initial';
-    }
-  }
-
-  /* Getter/Setter */
-  get maximizable() {
-    return this.hasAttribute('maximizable');
-  }
-
-  set maximizable(isMaximizable) {
-    if (isMaximizable) {
-      this.setAttribute('maximizable', '');
-    } else {
-      this.removeAttribute('maximizable');
-    }
-  }
-
-  get minimizable() {
-    return this.hasAttribute('minimizable');
-  }
-
-  set minimizable(isMinimizable) {
-    if (isMinimizable) {
-      this.setAttribute('minimizable', '');
-    } else {
-      this.removeAttribute('minimizable');
-    }
-  }
-
-  get inSettings() {
-    return this.hasAttribute('inSettings');
-  }
-
-  set inSettings(isInSettings) {
-    if (isInSettings) {
-      this.setAttribute('inSettings', '');
-    } else {
-      this.removeAttribute('inSettings');
-    }
-  }
-
-  /* Custom method */
-  close() {
-    //this.dispatchEvent(new CustomEvent('close'));
-    ipcRenderer.invoke('win-close');
-  }
-
-  maximize() {
-    //this.dispatchEvent(new CustomEvent('maximize'));
-    ipcRenderer.invoke('win-maximize');
-  }
-
-  settings() {
-    this.dispatchEvent(new CustomEvent('open-settings'));
-  }
-
-  minimize() {
-    //this.dispatchEvent(new CustomEvent('minimize'));
-    ipcRenderer.invoke('win-minimize');
-  }
-
-  start_watchdog() {
-    ipcRenderer.invoke('start-watchdog');
-  }
-}
+};

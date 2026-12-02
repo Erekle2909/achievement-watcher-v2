@@ -32,6 +32,9 @@ let debug = new (require('@xan105/log'))({
 
 const gameElements = new Map();
 let gameList = [];
+let activeAppid = null;
+let scanGeneration = 0;
+const escapeMarkup = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[ch]);
 
 ipcRenderer.on('reset-watchdog-status', (event) => {
   let shadow = document.querySelector('title-bar').shadowRoot;
@@ -69,14 +72,15 @@ ipcRenderer.on('achievement-unlock', (event, { appid, ach_data }) => {
 
 function achievementUnlocked(appid, ach_data) {
   const game = gameList.find((game) => String(game.appid) == String(appid));
-  const achievement = game.achievement.list.find((ach) => ach.name == ach_data.name);
+  const achievement = game?.achievement?.list?.find((ach) => ach.name === ach_data?.name);
+  if (!achievement) return;
   if (!achievement.Achieved) {
     achievement.Achieved = 1;
     achievement.UnlockTime = Date.now() / 1000;
     game.achievement.unlocked += 1;
     updateGameBox(appid, Math.floor((game.achievement.unlocked / game.achievement.total) * 100));
   }
-  updateGamePage(appid, ach_data);
+  if (activeAppid === String(appid) && $('#achievement').is(':visible')) updateGamePage(appid, ach_data);
 }
 
 function updateGamePage(appid, ach_data) {
@@ -92,9 +96,9 @@ function updateGameBox(appid, newProgress) {
   progressBar.dataset.percent = newProgress;
 }
 
-function addToBlacklist(appid) {
+async function addToBlacklist(appid) {
   try {
-    blacklist.add(appid);
+    await blacklist.add(appid);
     const index = gameList.findIndex((game) => String(game.appid) === String(appid));
     if (index !== -1) {
       gameList.splice(index, 1);
@@ -139,6 +143,9 @@ var app = {
   },
   onStart: function () {
     let self = this;
+    const generation = ++scanGeneration;
+    gameElements.clear();
+    activeAppid = null;
     self.applyTheme(self.config.general.theme);
 
     debug.log(`${remote.app.name} loading...`);
@@ -169,159 +176,131 @@ var app = {
 
     $('#search-bar input[type=search]').val('').change().blur();
 
-    let progress_cache = [];
+    let totalProgress = 0, totalUnlocked = 0, perfectGames = 0;
+    const trophies = { P: 0, G: 0, S: 0, B: 0 };
+    const sourceImages = new Map();
+    let hasTrophies = false, summaryPending = false;
+    const updateSummary = () => {
+      summaryPending = false;
+      if (generation !== scanGeneration) return;
+      const stats = $('#user-info .stats .data');
+      stats.eq(0).text(totalUnlocked);
+      stats.eq(1).text(gameList.length + '/' + perfectGames);
+      stats.eq(2).text(gameList.length ? Math.floor(totalProgress / gameList.length) : 0);
+      $('#user-info .info .trophy').toggle(hasTrophies);
+      for (const [type, name] of Object.entries({ P:'platinum', G:'gold', S:'silver', B:'bronze' })) {
+        $('#user-info .info .trophy li.' + name + ' span').text(trophies[type]);
+      }
+    };
+    window.archiveUI?.attach({ blacklist, achievements, config: self.config, remote, archiveGame: addToBlacklist });
     $('#user-info').fadeTo('fast', 1).css('pointer-events', 'initial');
     $('#sort-box').fadeTo('fast', 1).css('pointer-events', 'initial');
     $('#search-bar').fadeTo('fast', 1).css('pointer-events', 'initial');
     $('title-bar')[0].inSettings = false;
     gameList = [];
+    const tiles = require('./util/renderQueue.js')((game) => {
+      if (generation !== scanGeneration) return;
+      let elem = $('#game-list ul');
+      if (game.achievement.unlocked > 0 || self.config.achievement.hideZero == false) {
+        let progress = Math.round((100 * game.achievement.unlocked) / game.achievement.total);
+
+        totalProgress += progress;
+        totalUnlocked += Number(game.achievement.unlocked) || 0;
+        if (game.achievement.unlocked === game.achievement.total) perfectGames++;
+        if (game.system === 'playstation') {
+          hasTrophies = true;
+          for (const ach of game.achievement.list) if (ach.Achieved && Object.hasOwn(trophies, ach.type)) trophies[ach.type]++;
+        }
+        const source = normalizeSource(game.source);
+        if (!sourceImages.has(source)) sourceImages.set(source, ipcRenderer.sendSync('fetch-source-img', source));
+        let timeMostRecent = Math.max.apply(
+          Math,
+          game.achievement.list
+            .filter((ach) => ach.Achieved && ach.UnlockTime > 0)
+            .map((ach) => {
+              return ach.UnlockTime;
+            })
+        );
+
+        let portrait = self.config.achievement.thumbnailPortrait;
+
+        portrait ? $('#game-list').addClass('view-portrait') : $('#game-list').removeClass('view-portrait');
+        game.id = Date.now();
+        let isPortrait = portrait && game.img.portrait;
+        let imgName = isPortrait ? game.img.portrait : game.img.header;
+        let template = `
+        <li>
+            <div class="game-box" tabindex="0" role="button" aria-label="${escapeMarkup(game.name)}" data-index="${game.id}" data-appid="${escapeMarkup(game.appid)}" data-time="${timeMostRecent > 0 ? timeMostRecent : 0}" ${
+          game.system ? `data-system="${escapeMarkup(game.system)}"` : ''
+        }>
+              <div class="loading-overlay"><div class="content"><i class="fas fa-spinner fa-spin"></i></div></div>
+              <div class="header ${isPortrait ? 'glow' : ''}" id="game-header-${escapeMarkup(game.appid)}" style="background: url('${
+          pathToFileURL(path.join(appPath, 'resources/img/loading.gif')).href
+        }');">
+              <!-- Play Button -->
+              <div class="play-button"><i class="fas fa-play"></i></div>
+              </div>
+
+              <!-- Top Left Button -->
+              <button class="achievement-button">
+                <i class="fas fa-trophy"/>
+              </button>
+
+              <!-- Top Right Button -->
+              <div class="config-button">
+                <i class="fas fa-tools"></i>
+              </div>
+              
+              <div class="info">
+                <div style="display: flex; align-items: center; justify-content: space-between;">
+                  <div class="title">${escapeMarkup(game.name)}</div>
+                  <img style="height: 1em; vertical-align: middle; line-height: 1; flex-shrink:0;" src="${escapeMarkup(sourceImages.get(source))}">
+                </div>
+                <div class="progressBar" data-percent="${progress}"><span class="meter" style="width:${progress}%"></span></div>
+                <!--${game.source ? `<div class="source">${escapeMarkup(game.source)}</div>` : ''}-->
+              </div>
+            </div>
+        </li>
+        `;
+
+        const $tile = $(template);
+        elem.append($tile);
+        const addedTile = $tile.find('.game-box')[0] || ($tile.hasClass('game-box') ? $tile[0] : null);
+        if (addedTile) gameElements.set(`${game.appid}`, addedTile);
+        gameList.push(game);
+        if (!summaryPending) {
+          summaryPending = true;
+          requestAnimationFrame(updateSummary);
+        }
+        setTimeout(() => {
+          const el = $(`#game-header-${game.appid}`);
+          if (game.source === 'RPCS3 Emulator') {
+            el.css('background', `url('${game.img.header}')`);
+            return;
+          }
+          ipcRenderer
+            .invoke('fetch-icon', imgName, game.steamappid || game.appid, game.steamappid ? 'steam' : normalizeSource(game.source))
+            .then((localPath) => {
+              if (localPath) {
+                el.css('background', `url('${localPath}')`);
+              }
+            });
+        }, 0);
+      }
+    });
     achievements
       .makeList(
         self.config,
         (percent) => {
+          if (generation !== scanGeneration) return;
           loadingElem.progress.attr('data-percent', percent);
           loadingElem.meter.css('width', percent + '%');
         },
-        (game) => {
-          let elem = $('#game-list ul');
-          if (game.achievement.unlocked > 0 || self.config.achievement.hideZero == false) {
-            let progress = Math.round((100 * game.achievement.unlocked) / game.achievement.total);
-
-            progress_cache.push(progress);
-            let average_progress =
-              progress_cache.length > 0 ? Math.floor(progress_cache.reduce((acc, curr) => acc + curr) / progress_cache.length) : 0;
-            $('#user-info .info .stats li:eq(2) span.data').text(average_progress);
-
-            let timeMostRecent = Math.max.apply(
-              Math,
-              game.achievement.list
-                .filter((ach) => ach.Achieved && ach.UnlockTime > 0)
-                .map((ach) => {
-                  return ach.UnlockTime;
-                })
-            );
-
-            let portrait = self.config.achievement.thumbnailPortrait;
-
-            portrait ? $('#game-list').addClass('view-portrait') : $('#game-list').removeClass('view-portrait');
-            game.id = Date.now();
-            let isPortrait = portrait && game.img.portrait;
-            let imgName = isPortrait ? game.img.portrait : game.img.header;
-            let template = `
-            <li>
-                <div class="game-box" tabindex="0" role="button" aria-label="${String(game.name).replace(/"/g, "&quot;")}" data-index="${game.id}" data-appid="${game.appid}" data-time="${timeMostRecent > 0 ? timeMostRecent : 0}" ${
-              game.system ? `data-system="${game.system}"` : ''
-            }>
-                  <div class="loading-overlay"><div class="content"><i class="fas fa-spinner fa-spin"></i></div></div>
-                  <div class="header ${isPortrait ? 'glow' : ''}" id="game-header-${game.appid}" style="background: url('${
-              pathToFileURL(path.join(appPath, 'resources/img/loading.gif')).href
-            }');">
-                  <!-- Play Button -->
-                  <div class="play-button"><i class="fas fa-play"></i></div>
-                  </div>
-
-                  <!-- Top Left Button -->
-                  <button class="achievement-button">
-                    <i class="fas fa-trophy"/>
-                  </button>
-
-                  <!-- Top Right Button -->
-                  <div class="config-button">
-                    <i class="fas fa-tools"></i>
-                  </div>
-                  
-                  <div class="info">
-                    <div style="display: flex; align-items: center; justify-content: space-between;">
-                      <div class="title">${game.name}</div>
-                      <img style="height: 1em; vertical-align: middle; line-height: 1; flex-shrink:0;" src="${ipcRenderer.sendSync(
-                        'fetch-source-img',
-                        normalizeSource(game.source)
-                      )}">
-                    </div>
-                    <div class="progressBar" data-percent="${progress}"><span class="meter" style="width:${progress}%"></span></div>
-                    <!--${game.source ? `<div class="source">${game.source}</div>` : ''}-->
-                  </div>
-                </div>
-            </li>
-            `;
-
-            const $tile = $(template);
-            elem.append($tile);
-            // Populate the tile lookup HERE, as each tile actually enters the DOM. onGame is
-            // deferred via requestAnimationFrame (parser/achievements.js:408), so the post-makeList
-            // .then ran before any tile existed -> gameElements was always empty, silently breaking
-            // the right-click Blacklist, tile-open, and archive removal. Keying it here keeps the
-            // Map in sync with the DOM regardless of the streaming/paint timing.
-            const addedTile = $tile.find('.game-box')[0] || ($tile.hasClass('game-box') ? $tile[0] : null);
-            if (addedTile) gameElements.set(`${game.appid}`, addedTile);
-            gameList.push(game);
-            $('#user-info .info .stats li:eq(1) span.data').text(
-              `${gameList.length}/${gameList.filter((game) => game.achievement.unlocked == game.achievement.total).length}`
-            );
-
-            $('#user-info .info .stats li:eq(0) span.data').text(
-              gameList
-                .filter((game) => game.achievement.unlocked > 0)
-                .reduce((acc, curr) => {
-                  return acc + parseInt(curr.achievement.unlocked);
-                }, 0)
-            );
-            if ($('#game-list .game-box[data-system="playstation"]').length > 0) {
-              $('#user-info .info .trophy li.platinum span').text(
-                gameList
-                  .filter((game) => game.system === 'playstation')
-                  .reduce((acc, curr) => {
-                    return acc + curr.achievement.list.filter((ach) => ach.Achieved && ach.type === 'P').length;
-                  }, 0)
-              );
-
-              $('#user-info .info .trophy li.gold span').text(
-                gameList
-                  .filter((game) => game.system === 'playstation')
-                  .reduce((acc, curr) => {
-                    return acc + curr.achievement.list.filter((ach) => ach.Achieved && ach.type === 'G').length;
-                  }, 0)
-              );
-
-              $('#user-info .info .trophy li.silver span').text(
-                gameList
-                  .filter((game) => game.system === 'playstation')
-                  .reduce((acc, curr) => {
-                    return acc + curr.achievement.list.filter((ach) => ach.Achieved && ach.type === 'S').length;
-                  }, 0)
-              );
-
-              $('#user-info .info .trophy li.bronze span').text(
-                gameList
-                  .filter((game) => game.system === 'playstation')
-                  .reduce((acc, curr) => {
-                    return acc + curr.achievement.list.filter((ach) => ach.Achieved && ach.type === 'B').length;
-                  }, 0)
-              );
-
-              $('#user-info .info .trophy').show();
-            } else {
-              $('#user-info .info .trophy').hide();
-            }
-            sort(elem, sortOptions());
-            setTimeout(() => {
-              const el = $(`#game-header-${game.appid}`);
-              if (game.source === 'RPCS3 Emulator') {
-                el.css('background', `url('${game.img.header}')`);
-                return;
-              }
-              ipcRenderer
-                .invoke('fetch-icon', imgName, game.steamappid || game.appid, game.steamappid ? 'steam' : normalizeSource(game.source))
-                .then((localPath) => {
-                  if (localPath) {
-                    el.css('background', `url('${localPath}')`);
-                  }
-                });
-            }, 0);
-          }
-        }
+        tiles.push
       )
-      .then((list) => {
+      .then(async (list) => {
+        await tiles.done();
+        if (generation !== scanGeneration) return;
         loadingElem.elem.hide();
 
         if (list.length == 0) {
@@ -329,6 +308,7 @@ var app = {
           $('#game-list .isEmpty').show();
           return;
         }
+        sort($('#game-list ul'), sortOptions());
         ipcRenderer.sendSync('close-puppeteer');
         debug.log('Populating game list ...');
 
@@ -339,45 +319,34 @@ var app = {
           gameElements.set(appid, this);
         });
 
-        // Archive & Delete UI: hover Archive button on each tile + the "Archived (N)" panel.
-        if (window.archiveUI) {
-          window.archiveUI.attach({
-            blacklist,
-            achievements,
-            config: self.config,
-            remote,
-            archiveGame: addToBlacklist,
-          });
-        }
-
-        $('#btn-game-config-cancel, #game-config .overlay').on('click', function () {
+        $('#btn-game-config-cancel, #game-config .overlay').off('.awLibrary').on('click.awLibrary', function () {
           self.onGameConfigCancelClick($(this));
         });
 
-        $('#btn-game-config-save').click(async function () {
+        $('#btn-game-config-save').off('.awLibrary').on('click.awLibrary', async function () {
           self.onGameConfigSaveClick($(this));
         });
 
-        $('#game-list')
-          .on('click', '.game-box', function () {
+        $('#game-list').off('.awLibrary')
+          .on('click.awLibrary', '.game-box', function () {
             self.onGameBoxClick($(this), gameList);
           })
           // keyboard: cards are focusable (tabindex) and open with Enter or Space
-          .on('keydown', '.game-box', function (e) {
+          .on('keydown.awLibrary', '.game-box', function (e) {
             if (e.target !== this || (e.key !== 'Enter' && e.key !== ' ')) return;
             e.preventDefault();
             self.onGameBoxClick($(this), gameList);
           })
-          .on('click', '.game-box .play-button', async function (e) {
+          .on('click.awLibrary', '.game-box .play-button', async function (e) {
             e.stopPropagation();
             self.onPlayButtonClick($(this));
           })
-          .on('click', '.game-box .config-button', async function (e) {
+          .on('click.awLibrary', '.game-box .config-button', async function (e) {
             e.stopPropagation();
             self.onConfigButtonClick($(this), gameList, await exeList.get());
           });
 
-        $('#game-config').on('click', '.edit', async function (e) {
+        $('#game-config').off('.awLibrary').on('click.awLibrary', '.edit', async function (e) {
           e.stopPropagation();
           let appid = parseInt($('#game-config .header').attr('title'));
           let cfg = await exeList.get(appid);
@@ -656,6 +625,8 @@ var app = {
 
     let game = list.find((elem) => elem.appid == self.data('appid') && elem.id == self.data('index'));
 
+    if (!game) { self.css('pointer-events', 'initial'); return; }
+    activeAppid = String(game.appid);
     if (self.data('time') > 0) $('#unlock > .header .sort-ach .sort.time').addClass('show');
 
     $('#search-bar-float input[type=search]').val('').blur().removeClass('has'); //reset
@@ -766,7 +737,7 @@ var app = {
         let template = `
                 <li${recent ? ' class="aw-recent"' : ''}>
                       
-                         <div class="achievement" data-name="${achievement.name}" data-index="${i}">
+                         <div class="achievement" data-name="${escapeMarkup(achievement.name)}" data-index="${i}">
                             <div class="box">
                               <div class="glow mask contain">
                                   <div class="glow mask ray ">
@@ -782,21 +753,21 @@ var app = {
                             <div class="content">
                                 <div class="title">${
                                   game.system === 'playstation'
-                                    ? `<i class="fas fa-trophy" data-type="${achievement.type}"></i> ${achievement.displayName}`
-                                    : `${achievement.displayName}`
+                                    ? `<i class="fas fa-trophy" data-type="${escapeMarkup(achievement.type)}"></i> ${escapeMarkup(achievement.displayName)}`
+                                    : `${escapeMarkup(achievement.displayName)}`
                                 }</div>
                                 <div class="description">${
                                   achievement.hidden == 1 && !app.config.achievement.showHidden && !achievement.Achieved
                                     ? '[Hidden description (enable in the settings to show)]'
-                                    : achievement.description || '...'
+                                    : escapeMarkup(achievement.description || '...')
                                 }</div>
-                                <div class="progressBar" data-current="${achievement.CurProgress || '0'}" data-max="${
-          achievement.MaxProgress || '0'
+                                <div class="progressBar" data-current="${escapeMarkup(achievement.CurProgress || '0')}" data-max="${
+          escapeMarkup(achievement.MaxProgress || '0')
         }" data-percent="${percent}">
                                 <span class="meter" style="width:${percent}%"></span></div>
                             </div>
                             <div class="stats">
-                              <div class="time" data-time="${achievement.UnlockTime}"><i class="fas fa-clock"></i> 
+                              <div class="time" data-time="${escapeMarkup(achievement.UnlockTime)}"><i class="fas fa-clock"></i> 
                                 <span>${moment.unix(achievement.UnlockTime).format('L LT')}</span>
                                 <span>${moment.unix(achievement.UnlockTime).fromNow()}</span>
                               </div>
@@ -1062,3 +1033,5 @@ setTimeout(async () => {
     if (candidates.length > 0) window.awFirstRunWizard.render(candidates);
   } catch (e) { console.error('[firstRunWizard]', e); }
 }, 800);
+
+module.exports = { app, debug, settings, fs, os, toastAudio, blacklist, userDir, exeList, achievements, moment, getUserDataPath, pathToFileURL };

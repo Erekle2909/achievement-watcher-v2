@@ -5,10 +5,6 @@
 const path = require('path');
 const fsp = require('fs/promises');
 
-async function exists(p) {
-  return fsp.access(p).then(() => true).catch(() => false);
-}
-
 // "https://store.steampowered.com/app/620/..." | "620" -> "620"; else null.
 function extractAppidFromUrl(input) {
   const s = String(input || '').trim();
@@ -56,7 +52,7 @@ async function detectAppid(folder) {
 async function readEmuSchema(folder) {
   const tryFile = async (p) => {
     try {
-      const d = JSON.parse(await fsp.readFile(p, 'utf8'));
+      const d = JSON.parse((await fsp.readFile(p, 'utf8')).replace(/^\uFEFF/, ''));
       return Array.isArray(d) && d.length ? d : null;
     } catch {
       return null;
@@ -100,9 +96,13 @@ function buildAwSchema({ appid, name, img, achievements }) {
 async function createStub(appid, emuPath, appDataPath) {
   const dir = path.join(appDataPath, emuPath, String(appid));
   const file = path.join(dir, 'achievements.json');
-  if (await exists(file)) return { created: false, alreadyPresent: true, path: file };
   await fsp.mkdir(dir, { recursive: true });
-  await fsp.writeFile(file, '{}', 'utf8');
+  try {
+    await fsp.writeFile(file, '{}', { encoding: 'utf8', flag: 'wx' });
+  } catch (err) {
+    if (err.code === 'EEXIST') return { created: false, alreadyPresent: true, path: file };
+    throw err;
+  }
   return { created: true, alreadyPresent: false, path: file };
 }
 

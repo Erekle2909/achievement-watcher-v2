@@ -25,7 +25,7 @@ class AvQuarantineError extends DllManagerError {
   constructor({ installFolder }) {
     super(
       'AV_QUARANTINE',
-      `Windows Defender is blocking Goldberg. Add **${installFolder}** to Defender exclusions.`,
+      `Windows blocked a file operation in **${installFolder}**. Review the detection in Windows Security before retrying.`,
       {
         label: 'View Microsoft docs',
         docUrl: 'https://learn.microsoft.com/en-us/defender-endpoint/configure-exclusions-microsoft-defender-antivirus',
@@ -40,7 +40,7 @@ class AccessDeniedError extends DllManagerError {
   constructor() {
     super(
       'ACCESS_DENIED',
-      "AW can't modify this folder. Run AW as Administrator, or move the game out of Program Files.",
+      "AW cannot modify these game files. Close programs using them and check the folder permissions.",
       { label: 'Retry', action: 'retry' },
       {}
     );
@@ -63,8 +63,8 @@ class HashMismatchError extends DllManagerError {
   constructor({ backupPath }) {
     super(
       'HASH_MISMATCH',
-      'Swap completed but verification failed. Backup preserved; antivirus likely altered the file mid-copy.',
-      { label: 'Revert', action: 'revert' },
+      'The replacement failed checksum verification. The original game files are unchanged.',
+      { label: 'Check the DLL bank', action: 'check-bank' },
       { backupPath }
     );
   }

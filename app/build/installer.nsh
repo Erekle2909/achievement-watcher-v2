@@ -1,32 +1,24 @@
 !include "MUI2.nsh"
 
-Var APPDATA_MYAPP
-Var OBS_APPDATA
-
-!macro customHeader
-  !undef MUI_HEADERIMAGE_BITMAP
-  !undef MUI_HEADERIMAGE_BITMAP_RIGHT
-  
-  !define MUI_HEADERIMAGE_BITMAP "${BUILD_RESOURCES_DIR}\installerSidebar.bmp"
-  !define MUI_HEADERIMAGE_BITMAP_RIGHT
+!macro customCheckAppRunning
+  InitPluginsDir
+  File /oname=$PLUGINSDIR\aw-close-installed.ps1 "${BUILD_RESOURCES_DIR}\close-installed-app.ps1"
+  nsExec::ExecToLog '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\aw-close-installed.ps1" -InstallRoot "$INSTDIR"'
+  Pop $0
+  ${If} $0 != 0
+    SetErrorLevel 1
+    Abort "Could not close the installed Achievement Watcher processes."
+  ${EndIf}
+  # An upgrade can choose a new destination. Stop the previous installation
+  # before electron-builder invokes its uninstaller.
+  ReadRegStr $1 HKCU "${INSTALL_REGISTRY_KEY}" "InstallLocation"
+  ${If} $1 != ""
+  ${AndIf} $1 != $INSTDIR
+    nsExec::ExecToLog '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\aw-close-installed.ps1" -InstallRoot "$1"'
+    Pop $0
+    ${If} $0 != 0
+      SetErrorLevel 1
+      Abort "Could not close the previous Achievement Watcher installation."
+    ${EndIf}
+  ${EndIf}
 !macroend
-
-!insertmacro MUI_PAGE_WELCOME
-
-
-Section "Close OBS if running"
-
-  ; Try to close OBS gracefully first
-  ExecWait 'taskkill /IM obs64.exe /T /F'
-
-SectionEnd
-
-Section "Install"
-
-  ; Copy media, presets, view to your app's AppData
-  StrCpy $APPDATA_MYAPP "$APPDATA\Achievement Watcher"
-  CreateDirectory "$APPDATA_MYAPP"
-
-SectionEnd
-
-

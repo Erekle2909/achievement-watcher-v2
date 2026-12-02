@@ -29,4 +29,4 @@ const template = `
 
 `;
 
-export { template };
+module.exports = { template };

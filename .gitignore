@@ -10,3 +10,6 @@ desktop.ini
 
 # Node runtime binary: fetched by scripts/fetch-node.ps1 (see BUILD.md)
 node/node.exe
+
+# Compiled from WindowsToast.cs during setup
+watchdog/native/WindowsToast.exe

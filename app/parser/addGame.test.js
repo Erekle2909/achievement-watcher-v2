@@ -55,6 +55,22 @@ test('readEmuSchema returns null when absent', async () => {
   assert.strictEqual(await readEmuSchema(await tmp()), null);
 });
 
+test('manual import accepts a UTF-8 BOM in a large schema', async () => {
+  const dir = await tmp();
+  const rows = Array.from({ length: 400 }, (_, i) => ({ name: 'ACH_' + i }));
+  await fs.writeFile(path.join(dir, 'achievements.json'), '\uFEFF' + JSON.stringify(rows));
+  assert.deepEqual(await readEmuSchema(dir), rows);
+});
+
+test('simultaneous imports create one save stub and preserve existing progress', async () => {
+  const base = await tmp();
+  const results = await Promise.all(Array.from({length: 8}, () => createStub('620', 'GSE Saves', base)));
+  assert.equal(results.filter(r => r.created).length, 1);
+  await fs.writeFile(results[0].path, '{"A":{"earned":true}}');
+  await createStub('620', 'GSE Saves', base);
+  assert.equal(await fs.readFile(results[0].path, 'utf8'), '{"A":{"earned":true}}');
+});
+
 test('buildAwSchema assembles AW schema + normalizes items', () => {
   const s = buildAwSchema({
     appid: '620',

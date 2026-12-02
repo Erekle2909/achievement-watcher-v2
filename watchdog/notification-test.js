@@ -2,7 +2,7 @@
 
 const os = require('os');
 const path = require('path');
-const toast = require('powertoast');
+const toast = require('./native/toast.js');
 const balloon = require('powerballoon');
 const getStartApps = require('get-startapps');
 const regedit = require('regodit');
@@ -13,14 +13,7 @@ const player = require('node-wav-player');
 
 const cfg_file = path.join(process.env['APPDATA'], 'Achievement Watcher/cfg', 'options.ini');
 
-let winRT;
-try {
-  winRT = {
-    xml: require('@nodert-win10-rs4/windows.data.xml.dom'),
-    notifications: require('@nodert-win10-rs4/windows.ui.notifications'),
-  };
-  if (!winRT.xml || !winRT.notifications) winRT = null;
-} catch {}
+const winRT = toast.isWinRTAvailable();
 
 module.exports.toast = async () => {
   try {
@@ -55,9 +48,9 @@ module.exports.toast = async () => {
       audio: options.notification_toast.customToastAudio == '2' ? 'ms-winsoundevent:Notification.Achievement' : null,
     };
 
-    if (options.notification_toast.groupToast) options.group = { id: 'TOAST_TEST_GROUP', title: 'Achievement Watcher' };
+    if (options.notification_toast.groupToast) payload.group = { id: 'TOAST_TEST_GROUP', title: 'Achievement Watcher' };
 
-    if (options.notification_transport.winRT === false) options.disableWinRT = true;
+    if (options.notification_transport.winRT === false) payload.disableWinRT = true;
 
     if (options.notification_advanced.appID && options.notification_advanced.appID !== '') {
       payload.appID = options.notification_advanced.appID;
@@ -119,3 +112,10 @@ module.exports.gntp = async () => {
     throw err;
   }
 };
+
+// Called by the application over an owned child-process handle.
+if (require.main === module) {
+  const action = process.argv[2];
+  if (action !== 'toast' && action !== 'gntp') process.exitCode = 2;
+  else module.exports[action]().catch(error => { console.error(String(error)); process.exitCode = 1; });
+}

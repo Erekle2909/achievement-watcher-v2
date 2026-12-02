@@ -13,7 +13,12 @@
     const badge = document.createElement('div');
     badge.className = `dll-badge ${state.verdict}`;
     badge.dataset.appid = appid;
-    badge.innerHTML = `<span class="icon"></span><span class="tip">${tipFor(state)}</span>`;
+    const icon = document.createElement('span');
+    icon.className = 'icon';
+    const tip = document.createElement('span');
+    tip.className = 'tip';
+    tip.textContent = tipFor(state);
+    badge.append(icon, tip);
     badge.addEventListener('click', (e) => {
       e.stopPropagation();
       window.dispatchEvent(new CustomEvent('aw:open-dll-panel', { detail: { appid } }));

@@ -22,16 +22,9 @@
     await fs.writeFile(p, raw);
   }
   async function loadRegistry() {
-    const fs = require('fs').promises, path = require('path');
-    try { return JSON.parse(await fs.readFile(path.join(process.env.APPDATA, 'Achievement Watcher', 'cfg', 'game-registry.json'), 'utf8')); } catch { return {}; }
-  }
-  function sendWs(payload) {
-    return new Promise(res => {
-      const ws = new WebSocket('ws://localhost:8082');
-      ws.onopen = () => ws.send(JSON.stringify(payload));
-      ws.onmessage = ev => { res(JSON.parse(ev.data)); ws.close(); };
-      ws.onerror = () => res({ success: false });
-    });
+    const result = await require('electron').ipcRenderer.invoke('manage-game-files', 'scan');
+    if (!result.success) throw Error(result.error.userMessage);
+    return result.registry;
   }
   function escapeHtml(s) { return (s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
   function describeVerdict(state) {
@@ -51,7 +44,7 @@
         <h2>Welcome to Achievement Watcher</h2>
         <p class="sub">We found ${candidates.length} game${candidates.length===1?'':'s'} that can have achievement tracking enabled. We'll back up your current files first.</p>
         <ul>
-          ${candidates.map(c => `<li><input type="checkbox" data-appid="${c.appid}" checked><span class="game-name">${escapeHtml(c.name)}</span><span class="verdict">${describeVerdict(c.dllState)}</span></li>`).join('')}
+          ${candidates.map(c => `<li><input type="checkbox" data-appid="${escapeHtml(String(c.appid))}" checked><span class="game-name">${escapeHtml(c.name)}</span><span class="verdict">${escapeHtml(describeVerdict(c.dllState))}</span></li>`).join('')}
         </ul>
         <div class="buttons">
           <button class="enable-all">Enable all (recommended)</button>
@@ -69,11 +62,12 @@
       window.dispatchEvent(new CustomEvent('aw:open-dll-panel', { detail: { appid: candidates[0].appid } }));
     });
     backdrop.querySelector('.enable-all').addEventListener('click', async () => {
+      backdrop.querySelectorAll('button').forEach(button => { button.disabled = true; });
       const checked = Array.from(backdrop.querySelectorAll('input[type=checkbox]:checked')).map(cb => cb.dataset.appid);
       const results = [];
       for (let i = 0; i < checked.length; i++) {
         progress.textContent = `Swapping ${i+1} of ${checked.length}...`;
-        const res = await sendWs({ cmd: 'dll-swap', appid: checked[i] });
+        const res = await require('electron').ipcRenderer.invoke('manage-game-files', 'swap', checked[i]).catch(error => ({ success: false, error: { userMessage: error.message } }));
         results.push({ appid: checked[i], ...res });
       }
       progress.textContent = '';

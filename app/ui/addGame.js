@@ -36,7 +36,7 @@
   async function doAdd(folder, manualAppid) {
     let res;
     try {
-      res = await ipcRenderer.invoke('add-game', { folder, manualAppid });
+      res = await ipcRenderer.invoke('add-game', { folder, manualAppid, lang: app.config.achievement.lang });
     } catch (e) {
       return toast(`Add failed: ${e}`, 'err');
     }

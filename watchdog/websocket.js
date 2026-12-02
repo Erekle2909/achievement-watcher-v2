@@ -12,8 +12,7 @@ const debug = new (require('@xan105/log'))({
   file: path.join(process.env['APPDATA'], 'Achievement Watcher/logs/websocket.log'),
 });
 
-const test = require('./notification-test.js');
-const dllManager = require('./dllManager');
+
 
 let WebSocket;
 
@@ -21,7 +20,7 @@ module.exports = (option = {}) => {
   //Default values
   const options = {
     port: Number.isInteger(option.port) ? option.port : 8082,
-    host: option.host || null,
+    host: option.host || '127.0.0.1',
     ipv6Only: option.ipv6Only || false,
     timeout: Number.isInteger(option.timeout) ? option.timeout : 30000, //30sec
     ssl: option.ssl || false,
@@ -38,9 +37,10 @@ module.exports = (option = {}) => {
   } else {
     server = http.createServer();
   }
+  server.on('error', err => debug.error('WebSocket listener: ' + err.message));
   server.listen({ port: options.port, host: options.host, ipv6Only: options.ipv6Only }); //Start http(s) server
 
-  WebSocket = new ws.Server({ noServer: true }); //WebSocket server detached from the http(s) server
+  WebSocket = new ws.Server({ noServer: true, maxPayload: 4096 }); //WebSocket server detached from the http(s) server
 
   debug.log(`Websocket listening on port ${options.port}...`);
 
@@ -155,93 +155,7 @@ function incoming(message) {
         time: moment().valueOf(),
       };
 
-      if (req.broadcast === true) {
-        broadcast(dummy);
-      } else {
-        debug.log(`WS[${this.id}] Sending notification`);
-        this.send(JSON.stringify(dummy));
-      }
-    } else if (req.cmd === 'toast-test') {
-      debug.log(`WS[${this.id}] received command 'toast-test'`);
-
-      test
-        .toast()
-        .then(() => {
-          this.send(
-            JSON.stringify({
-              cmd: 'toast-test',
-              success: true,
-            })
-          );
-        })
-        .catch((err) => {
-          this.send(
-            JSON.stringify({
-              cmd: 'toast-test',
-              success: false,
-              error: `${err}`,
-            })
-          );
-        });
-    } else if (req.cmd === 'gntp-test') {
-      debug.log(`WS[${this.id}] received command 'gntp-test'`);
-
-      test
-        .gntp()
-        .then(() => {
-          this.send(
-            JSON.stringify({
-              cmd: 'gntp-test',
-              success: true,
-            })
-          );
-        })
-        .catch((err) => {
-          this.send(
-            JSON.stringify({
-              cmd: 'gntp-test',
-              success: false,
-              error: `${err}`,
-            })
-          );
-        });
-    } else if (req.cmd === 'dll-scan') {
-      debug.log(`WS[${this.id}] received command 'dll-scan'`);
-      dllManager.scanLibrary()
-        .then((registry) => {
-          this.send(JSON.stringify({ cmd: 'dll-scan', success: true, registry }));
-        })
-        .catch((err) => {
-          this.send(JSON.stringify({ cmd: 'dll-scan', success: false, error: String(err) }));
-        });
-    } else if (req.cmd === 'dll-swap') {
-      debug.log(`WS[${this.id}] received command 'dll-swap' appid=${req.appid}`);
-      dllManager.swapGame(req.appid)
-        .then((result) => {
-          this.send(JSON.stringify({
-            cmd: 'dll-swap',
-            appid: req.appid,
-            success: result.ok,
-            backupPath: result.ok ? result.backupPath : null,
-            error: result.ok ? null : { code: result.error.code, userMessage: result.error.userMessage, remediation: result.error.remediation },
-          }));
-        })
-        .catch((err) => {
-          this.send(JSON.stringify({ cmd: 'dll-swap', appid: req.appid, success: false, error: String(err) }));
-        });
-    } else if (req.cmd === 'dll-revert') {
-      debug.log(`WS[${this.id}] received command 'dll-revert' appid=${req.appid}`);
-      dllManager.revertGame(req.appid)
-        .then((result) => {
-          this.send(JSON.stringify({
-            cmd: 'dll-revert', appid: req.appid,
-            success: result.ok,
-            error: result.ok ? null : { code: result.error.code, userMessage: result.error.userMessage },
-          }));
-        })
-        .catch((err) => {
-          this.send(JSON.stringify({ cmd: 'dll-revert', appid: req.appid, success: false, error: String(err) }));
-        });
+      this.send(JSON.stringify(dummy));
     } else {
       debug.warn(`WS[${this.id}] received unknow command`);
     }

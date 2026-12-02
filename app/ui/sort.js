@@ -34,29 +34,22 @@ function sort(elem, option = {}) {
     time: option.time || false,
   };
 
-  let li = elem.children('li');
-
-  li.detach().sort(function (a, b) {
-    if (options.time) {
-      let result = $(b).find('.game-box').data('time') - $(a).find('.game-box').data('time');
-      if (result != 0) return result;
-    }
-
-    if (options.percent) {
-      let result = $(b).find('.progressBar').data('percent') - $(a).find('.progressBar').data('percent');
-      if (result != 0) return result;
-    }
-
-    if (options.alpha) {
-      if ($(a).find('.info .title').text() < $(b).find('.info .title').text()) return -1;
-      if ($(a).find('.info .title').text() > $(b).find('.info .title').text()) return 1;
-      return 0;
-    } else {
-      return $(a).find('.game-box').data('appid') - $(b).find('.game-box').data('appid');
-    }
+  const rows = elem.children('li').get().map(node => ({
+    node,
+    time: Number(node.querySelector('.game-box').dataset.time),
+    percent: Number(node.querySelector('.progressBar').dataset.percent),
+    title: node.querySelector('.info .title').textContent,
+    id: Number(node.querySelector('.game-box').dataset.appid),
+  }));
+  rows.sort((a, b) => {
+    if (options.time && a.time !== b.time) return b.time - a.time;
+    if (options.percent && a.percent !== b.percent) return b.percent - a.percent;
+    if (options.alpha) return a.title < b.title ? -1 : a.title > b.title ? 1 : 0;
+    return a.id - b.id;
   });
-
-  elem.append(li);
+  const fragment = document.createDocumentFragment();
+  for (const row of rows) fragment.appendChild(row.node);
+  elem[0].appendChild(fragment);
 }
 
 (function ($, window, document) {
@@ -133,3 +126,5 @@ function sort(elem, option = {}) {
     });
   });
 })(window.jQuery, window, document);
+
+module.exports = { sort, sortOptions };

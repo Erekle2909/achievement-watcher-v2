@@ -104,3 +104,5 @@ function getGlobalStat(appid, source) {
     });
   });
 })(window.jQuery, window, document);
+
+module.exports = { getGlobalStat, applyGlobalStats };

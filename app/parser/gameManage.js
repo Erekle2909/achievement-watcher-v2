@@ -16,25 +16,31 @@ const EMU_ROOTS = [
   path.join(process.env['LOCALAPPDATA'] || '', 'SKIDROW'),
 ];
 
-async function isDir(p) {
-  try {
-    return (await fsp.stat(p)).isDirectory();
-  } catch {
-    return false;
-  }
+function requireAppid(id) {
+  if (!/^[1-9][0-9]{0,9}$/.test(String(id)) || Number(id) > 0xffffffff) throw new Error('A valid numeric Steam App ID is required');
 }
 
-async function exists(p) {
-  return fsp.access(p).then(() => true).catch(() => false);
+// A junction or symlink anywhere below the configured profile can redirect a
+// legitimate-looking save/cache path. Resolve every existing candidate before using it.
+async function localEntry(candidate, type) {
+  try {
+    const stat = await fsp.lstat(candidate);
+    return !stat.isSymbolicLink() && (type === 'dir' ? stat.isDirectory() : stat.isFile()) &&
+      path.relative(path.resolve(candidate), await fsp.realpath(candidate)) === '';
+  } catch (err) {
+    if (err.code === 'ENOENT' || err.code === 'ENOTDIR') return false;
+    throw err;
+  }
 }
 
 // All existing <root>/<appid> save folders for a game across the emulator roots.
 async function findSaveFolders(appid, { roots = EMU_ROOTS } = {}) {
+  requireAppid(appid);
   const out = [];
   for (const root of roots) {
     if (!root) continue;
     const candidate = path.join(root, String(appid));
-    if (await isDir(candidate)) out.push(candidate);
+    if (await localEntry(candidate, 'dir')) out.push(candidate);
   }
   return out;
 }
@@ -51,7 +57,7 @@ async function planDelete(appid, { roots = EMU_ROOTS, appDataPath = process.env[
     const schemaRoot = path.join(sc, 'schema');
     for (const lang of await fsp.readdir(schemaRoot)) {
       const f = path.join(schemaRoot, lang, `${appid}.db`);
-      if (await exists(f)) cacheFiles.push(f);
+      if (await localEntry(f, 'file')) cacheFiles.push(f);
     }
   } catch {
     // no schema cache dir -- fine
@@ -59,14 +65,14 @@ async function planDelete(appid, { roots = EMU_ROOTS, appDataPath = process.env[
 
   // data/<appid>.db
   const dataFile = path.join(sc, 'data', `${appid}.db`);
-  if (await exists(dataFile)) cacheFiles.push(dataFile);
+  if (await localEntry(dataFile, 'file')) cacheFiles.push(dataFile);
 
   // user/<user>/<appid>.db across every user profile
   try {
     const userRoot = path.join(sc, 'user');
     for (const u of await fsp.readdir(userRoot)) {
       const f = path.join(userRoot, u, `${appid}.db`);
-      if (await exists(f)) cacheFiles.push(f);
+      if (await localEntry(f, 'file')) cacheFiles.push(f);
     }
   } catch {
     // no user cache dir -- fine
@@ -74,21 +80,23 @@ async function planDelete(appid, { roots = EMU_ROOTS, appDataPath = process.env[
 
   // icon/<appid>/ directory
   const iconDir = path.join(sc, 'icon', String(appid));
-  if (await isDir(iconDir)) cacheFiles.push(iconDir);
+  if (await localEntry(iconDir, 'dir')) cacheFiles.push(iconDir);
 
-  return { appid: String(appid), saveFolders, cacheFiles };
+  return { appid: String(appid), saveFolders: saveFolders.sort(), cacheFiles: cacheFiles.sort() };
 }
 
 // Execute the plan. `trash(path)` sends a save folder to the OS Recycle Bin (real impl =
 // electron shell.trashItem); cache is rm'd outright. Never throws -- aggregates errors so
 // a single locked file doesn't abort the rest.
 async function deleteGameData(appid, { plan, trash }) {
+  requireAppid(appid);
   const trashed = [];
   const removed = [];
   const errors = [];
 
   for (const folder of plan.saveFolders) {
     try {
+      if (!(await localEntry(folder, 'dir'))) throw new Error('Save folder changed since preview');
       await trash(folder);
       trashed.push(folder);
     } catch (e) {
@@ -97,6 +105,7 @@ async function deleteGameData(appid, { plan, trash }) {
   }
   for (const f of plan.cacheFiles) {
     try {
+      if (!(await localEntry(f, path.basename(f) === String(appid) ? 'dir' : 'file'))) throw new Error('Cache item changed since preview');
       await fsp.rm(f, { recursive: true, force: true });
       removed.push(f);
     } catch (e) {

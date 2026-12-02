@@ -18,9 +18,6 @@ const sse = require(path.join(appPath, 'parser/sse.js'));
 const communitySchema = require(path.join(appPath, 'parser/steamCommunitySchema.js'));
 const htmlParser = require('node-html-parser');
 const fs = require('fs');
-const SteamUser = require('steam-user');
-const client = new SteamUser();
-client.logOn({ anonymous: true });
 
 class Mutex {
   constructor() {
@@ -284,7 +281,7 @@ module.exports.getAchievementsFromFile = async (filePath) => {
     for (let file of files) {
       try {
         if (path.parse(file).ext == '.json') {
-          local = JSON.parse(fs.readFileSync(path.join(filePath, file), 'utf8'));
+          local = JSON.parse(fs.readFileSync(path.join(filePath, file), 'utf8').replace(/^\uFEFF/, ''));
         } else if (file === 'stats.bin') {
           local = sse.parse(fs.readFileSync(path.join(filePath, file)));
         } else {

@@ -10,6 +10,7 @@ const { classify } = require('./detect.js');
 const { discoverFromRegistry } = require('./discover.js');
 const { swap, revert } = require('./swap.js');
 const { readSeed, entryDir } = require('./bundle.js');
+const { writeJson } = require('./atomic');
 
 const APPDATA_AW = path.join(process.env.APPDATA, 'Achievement Watcher');
 const CFG_DIR  = path.join(APPDATA_AW, 'cfg');
@@ -41,20 +42,24 @@ async function loadRegistry() {
 
 async function saveRegistry(reg) {
   await fs.mkdir(CFG_DIR, { recursive: true });
-  await fs.writeFile(REGISTRY_FILE, JSON.stringify(reg, null, 2));
+  await writeJson(REGISTRY_FILE, reg);
 }
 
-async function isGameRunning(exeName) {
-  if (!exeName) return false;
-  try {
-    const { stdout } = await execFileP('tasklist', ['/NH', '/FI', `IMAGENAME eq ${exeName}`]);
-    return stdout.toLowerCase().includes(exeName.toLowerCase());
-  } catch {
-    return false;
-  }
+async function isGameRunning(game) {
+  if (!path.isAbsolute(game.installFolder || '')) throw Error('Missing game installation folder.');
+  const root = await fs.realpath(game.installFolder);
+  const command = "Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith($env:AW_CHECK_GAME_ROOT, [StringComparison]::OrdinalIgnoreCase) } | Select-Object -First 1 -ExpandProperty Id";
+  const { stdout } = await execFileP('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', command], {
+    windowsHide: true, timeout: 15000, env: { ...process.env, AW_CHECK_GAME_ROOT: root + path.sep },
+  });
+  return /^\d+$/.test(stdout.trim());
 }
 
 async function getFreeSpace(folder) {
+  if (typeof fs.statfs === 'function') {
+    const { bavail, bsize } = await fs.statfs(folder);
+    return bavail * bsize;
+  }
   try {
     const drive = path.parse(path.resolve(folder)).root.replace(/\\$/, '');
     const { stdout } = await execFileP('powershell.exe', [
@@ -63,14 +68,14 @@ async function getFreeSpace(folder) {
     ]);
     return parseInt(stdout.trim(), 10) || 0;
   } catch {
-    return Number.MAX_SAFE_INTEGER;
+    throw Error('Could not verify available disk space.');
   }
 }
 
-async function scanLibrary() {
+async function scanLibrary(discoveryOptions) {
   const bank = await loadBank();
   const registry = await loadRegistry();
-  const discovered = await discoverFromRegistry();
+  const discovered = await discoverFromRegistry(discoveryOptions);
 
   for (const d of discovered) {
     if (!registry[d.appid]) {
@@ -87,6 +92,7 @@ async function scanLibrary() {
   }
 
   for (const [appid, g] of Object.entries(registry)) {
+    if (g.pending) await recoverGame(registry, g);
     const dllPath = path.join(g.installFolder || '', 'steam_api64.dll');
     const state = await classify(dllPath, bank);
     registry[appid].dllState = state;
@@ -98,11 +104,12 @@ async function scanLibrary() {
   return registry;
 }
 
-async function swapGame(appid, opts = {}) {
+async function swapGame(appid) {
   const bank = await loadBank();
   const registry = await loadRegistry();
   const game = registry[appid];
   if (!game) throw new Error(`Unknown appid ${appid}`);
+  await recoverGame(registry, game);
 
   const active = bank.active();
   const dir = entryDir(active);
@@ -116,10 +123,14 @@ async function swapGame(appid, opts = {}) {
   const result = await swap({
     installFolder: game.installFolder,
     target,
-    isGameRunning: () => isGameRunning(game.gameExe),
+    isGameRunning: () => isGameRunning(game),
     getFreeSpace,
     gameName: game.name,
     crackSignature: game.dllState?.crackSignature || null,
+    beforeChange: async backup => {
+      game.pending = { action: 'swap', backup };
+      await saveRegistry(registry);
+    },
   });
 
   const historyEntry = {
@@ -127,13 +138,15 @@ async function swapGame(appid, opts = {}) {
     action: 'swap',
     from: { hash: game.dllState?.hash, matchedId: game.dllState?.matchedBankId },
     to:   { bankId: target.id },
-    backup: result.ok ? result.backupPath : null,
+    backup: result.backupPath || null,
     success: result.ok,
     error: result.ok ? null : { code: result.error.code, userMessage: result.error.userMessage },
     sidecarsBackedUp: result.ok ? result.sidecarsBackedUp : null,
   };
   game.history = game.history || [];
   game.history.push(historyEntry);
+  if (!result.recoveryRequired) delete game.pending;
+  game.canRevert = !!lastBackup(game) || !!game.pending;
   await saveRegistry(registry);
   await log(`swap ${appid}: ${result.ok ? 'OK' : 'FAIL=' + result.error.code}`);
 
@@ -149,26 +162,80 @@ async function revertGame(appid) {
   const registry = await loadRegistry();
   const game = registry[appid];
   if (!game) throw new Error(`Unknown appid ${appid}`);
-  const lastSwap = [...(game.history || [])].reverse().find(h => h.action === 'swap' && h.success && h.backup);
+  if (game.pending) {
+    await recoverGame(registry, game);
+    return { ok: true };
+  }
+  const lastSwap = lastBackup(game);
   if (!lastSwap) throw new Error(`No backup to revert for ${appid}`);
 
   const result = await revert({
     installFolder: game.installFolder,
     backupPath: lastSwap.backup,
-    isGameRunning: () => isGameRunning(game.gameExe),
+    isGameRunning: () => isGameRunning(game),
     gameName: game.name,
+    beforeChange: async backup => {
+      game.pending = { action: 'revert', backup };
+      await saveRegistry(registry);
+    },
   });
   game.history.push({
     ts: new Date().toISOString(),
     action: 'revert',
+    backup: lastSwap.backup,
     from: { bankId: lastSwap.to.bankId },
     success: result.ok,
     error: result.ok ? null : { code: result.error.code, userMessage: result.error.userMessage },
   });
+  if (result.ok) delete game.pending;
+  game.canRevert = !!lastBackup(game) || !!game.pending;
+  await saveRegistry(registry);
   const bank = await loadBank();
   game.dllState = await classify(path.join(game.installFolder, 'steam_api64.dll'), bank);
   await saveRegistry(registry);
   return result;
 }
 
-module.exports = { scanLibrary, swapGame, revertGame, BANK_FILE, REGISTRY_FILE };
+function lastBackup(game) {
+  const stack = [];
+  for (const entry of game.history || []) {
+    if (!entry.success) continue;
+    if (entry.action === 'swap' && entry.backup) stack.push(entry);
+    if (entry.action === 'revert' && (!entry.backup || stack[stack.length - 1]?.backup === entry.backup)) stack.pop();
+  }
+  return stack[stack.length - 1];
+}
+
+async function recoverGame(registry, game) {
+  const pending = game.pending;
+  if (!pending) return;
+  const result = await revert({ installFolder: game.installFolder, backupPath: pending.backup,
+    gameName: game.name, isGameRunning: () => isGameRunning(game) });
+  if (!result.ok) throw result.error;
+  game.history = game.history || [];
+  game.history.push({ ts: new Date().toISOString(), action: pending.action === 'revert' ? 'revert' : 'rollback',
+    backup: pending.backup, success: true });
+  delete game.pending;
+  game.canRevert = !!lastBackup(game);
+  await saveRegistry(registry);
+}
+
+async function recoverPending() {
+  const registry = await loadRegistry();
+  for (const game of Object.values(registry)) {
+    if (game.pending) await recoverGame(registry, game);
+  }
+}
+
+// The single-instance Electron main process owns the registry. Keep its read/modify/write
+// operations ordered across games, including a rescan issued during a replacement.
+let tail = Promise.resolve();
+function ordered(fn) {
+  return (...args) => {
+    const next = tail.then(() => fn(...args));
+    tail = next.catch(() => {});
+    return next;
+  };
+}
+module.exports = { scanLibrary: ordered(scanLibrary), swapGame: ordered(swapGame), revertGame: ordered(revertGame),
+  recoverPending: ordered(recoverPending), BANK_FILE, REGISTRY_FILE };

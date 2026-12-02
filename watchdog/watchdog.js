@@ -26,6 +26,7 @@ const reg = require('native-reg');
 const request = require('request-zero');
 const settings = require('./settings.js');
 const monitor = require('./monitor.js');
+const { SaveQueue, watchSaves, parseSave } = require('./saveEvents.js');
 const steam = require('./steam.js');
 const gog = require('./gog.js');
 const epic = require('./epic.js');
@@ -33,11 +34,11 @@ const track = require('./track.js');
 const playtimeMonitor = require('./playtime/monitor.js');
 const notify = require('./notification/toaster.js');
 const { crc32 } = require('crc');
-const { isWinRTAvailable } = require('powertoast');
+const { isWinRTAvailable } = require('./native/toast.js');
 const { isFullscreenAppRunning } = require('./queryUserNotificationState.js');
 const { enableObs, startObs, recordGame, setRecordPath, setRecordResolution } = require('./obsHandler.js');
 const userShellFolder = require('./util/userShellFolder.js');
-let hotkeys; // required later to avoid io conflict
+const { OverlayHotkey } = require('./overlayHotkey.js');
 
 const cfg_file = {
   option: path.join(process.env['APPDATA'], 'Achievement Watcher/cfg', 'options.ini'),
@@ -48,44 +49,17 @@ const appRoot = path.join(__dirname, '../');
 
 let pingServer;
 let isDev = process.env.NODE_ENV === 'development';
-let iohookRunning = false;
 let runningAppid;
 let overlayOpened = false;
-let overlayHotkey;
 let runningGames = [];
 
-function parseOverlayHotkey(hotkey) {
-  return hotkey
-    .split('+')
-    .map((part) => part.trim().toLowerCase())
-    .join(' + ');
-}
-
-function RegisterOverlayHotkey(hotkey) {
-  const newHotkey = parseOverlayHotkey(hotkey);
-  if (typeof newHotkey !== 'string' || newHotkey.trim().length === 0) {
-    debug.error('Invalid hotkey:' + hotkey);
-    return;
-  }
-  debug.log('Registering Overlay hotkey...');
-  if (iohookRunning && overlayHotkey && newHotkey === overlayHotkey) return;
-  if (overlayHotkey) hotkeys.remove({ hotkeys: overlayHotkey });
-  hotkeys.on({
-    hotkeys: newHotkey,
-    matchAllModifiers: true,
-    callback: function () {
-      if (runningAppid) {
-        debug.log('Overlay hotkey pressed, ' + (overlayOpened ? 'closing' : 'opening') + 'overlay');
-        SpawnNotification([`--wintype=overlay`, `--appid=${runningAppid}`, `--description=${overlayOpened ? 'close' : 'open'}`]);
-        overlayOpened = !overlayOpened;
-      } else {
-        debug.log('Overlay hotkey pressed, no game is running; ignoring.');
-      }
-    },
-  });
-  iohookRunning = true;
-  overlayHotkey = newHotkey;
-}
+const overlayShortcut = new OverlayHotkey(() => {
+  if (!runningAppid) return;
+  debug.log('Overlay shortcut pressed');
+  SpawnNotification(['--wintype=overlay', '--appid=' + runningAppid, '--description=' + (overlayOpened ? 'close' : 'open')]);
+  overlayOpened = !overlayOpened;
+}, error => debug.warn(error));
+process.once('exit', () => overlayShortcut.close());
 
 function SpawnNotification(args) {
   const wintypeArg = args.find((arg) => arg.startsWith('--wintype='));
@@ -133,7 +107,7 @@ var app = {
   options: {},
   watcher: [],
   luma_keys: [],
-  tick: 0,
+  saveQueue: new SaveQueue(),
   toastID: 'Microsoft.XboxApp_8wekyb3d8bbwe!Microsoft.XboxApp',
   start: async function (restarting = false) {
     try {
@@ -165,7 +139,7 @@ var app = {
 
       if (self.options?.general?.closeToTray) startAWtoTray();
 
-      RegisterOverlayHotkey(self.options.overlay.hotkey);
+      overlayShortcut.register(self.options.overlay.hotkey);
       await enableObs(self.options.souvenir_video.video != '0', self.options.souvenir_video.obsConsent === true, self.options.souvenir_video);
 
       try {
@@ -210,25 +184,28 @@ var app = {
         .catch(() => {});
 
       try {
-        self.watcher[0] = watch(cfg_file.option, function (evt, name) {
-          if (evt === 'update') {
-            debug.log('option file change detected -> reloading');
-            self.watcher.forEach((watcher) => watcher.close());
+        const configDir = path.dirname(cfg_file.option);
+        fs.mkdirSync(configDir, { recursive: true });
+        const watchedConfig = new Set(Object.values(cfg_file).map(file => path.resolve(file).toLowerCase()));
+        let reloading = false;
+        self.watcher[0] = watch(configDir, function (evt, name) {
+          if (evt === 'update' && !reloading && watchedConfig.has(path.resolve(name).toLowerCase())) {
+            reloading = true;
+            debug.log('Configuration changed, reloading watchers');
+            self.watcher.splice(0).forEach((watcher) => watcher.close());
             self.stop_lumaPlay();
             self.start(true);
           }
         });
       } catch (err) {
-        debug.warn('No option file > settings live reloading disabled');
+        debug.warn('Could not monitor configuration: ' + err);
       }
 
       let i = 1;
       for (let folder of await monitor.getFolders(cfg_file.userDir)) {
         try {
-          if (fs.existsSync(folder.dir)) {
-            self.watch(i, folder.dir, folder.options);
-            i = i + 1;
-          }
+          self.watch(i, folder.dir, folder.options);
+          i = i + 1;
         } catch (err) {
           debug.log(err);
         }
@@ -245,41 +222,21 @@ var app = {
     let self = this;
     debug.log(`Monitoring ach change in "${dir}" ...`);
 
-    self.watcher[i] = watch(dir, { recursive: options.recursive, filter: options.filter }, async function (evt, name) {
+    const source = options.source || (/NemirtingasGalaxyEmu|UniverseLAN/i.test(dir) ? 'gog' : /NemirtingasEpicEmu/i.test(dir) ? 'epic' : 'steam');
+    self.watcher[i] = watchSaves(watch, dir, options, self.options.notification_advanced.tick, async name => {
+      const parent = path.dirname(name);
+      const appID = String(options.appid || (options.accountGameFolders
+        ? path.relative(dir, parent).split(path.sep)[1] || ''
+        : parent.replace(/(\\stats$)|(\\SteamEmu$)|(\\SteamEmu\\UserStats$)/gi, '').match(/[0-9]+$/)?.[0] || ''));
+      if (!appID) return debug.warn("Unable to find game's appID");
+      await self.saveQueue.enqueue(source + '/' + appID, path.resolve(name).toLowerCase(),
+        () => self.processSave(name, appID, source, options));
+    }, error => debug.warn(error));
+  },
+  processSave: async function (name, appID, source, options) {
+      const self = this;
       try {
-        if (evt !== 'update') return;
-
-        const currentTime = Date.now();
-        const fileLastModified = fs.statSync(name).mtimeMs || 0;
-        if (currentTime - fileLastModified > 1000) return;
-
-        let filePath = path.parse(name);
-        if (!options.file.some((file) => file == filePath.base)) return;
-
-        debug.log(`achievement file change detected: ${filePath.dir}`);
-
-        if (moment().diff(moment(self.tick)) <= Number(self.options.notification_advanced.tick)) throw 'Spamming protection is enabled > SKIPPING';
-        self.tick = moment().valueOf();
-
-        let appID;
-        let source = 'steam';
-        try {
-          appID = options.appid
-            ? options.appid
-            : filePath.dir.replace(/(\\stats$)|(\\SteamEmu$)|(\\SteamEmu\\UserStats$)/gi, '').match(/([0-9]+$)/g)[0];
-        } catch (err) {
-          throw "Unable to find game's appID";
-        }
-
-        if (
-          dir.toLowerCase().includes(String('NemirtingasGalaxyEmu').toLowerCase()) ||
-          dir.toLowerCase().includes(String('UniverseLAN').toLowerCase())
-        ) {
-          source = 'gog';
-        }
-        if (dir.includes('NemirtingasEpicEmu')) source = 'epic';
-
-        let game = runningGames.find((g) => String(g.appid) === appID) || (await self.load(appID, source));
+        let game = runningGames.find((g) => String(g.appid) === appID && (g.source || 'steam') === source) || (await self.load(appID, source));
         if (game.achievement === undefined) {
           let g = await self.load(appID, source);
           game.achievement = g.achievement;
@@ -319,30 +276,25 @@ var app = {
         }
 
         if (isRunning) {
-          let achievements = await monitor.parse(name);
+          let achievements = await parseSave(monitor.parse, name);
 
           if (achievements.length > 0) {
-            let cache = track.load(appID, source);
+            const cache = new Map(track.load(appID, source).map(entry => [String(entry.name).toUpperCase(), entry]));
+            const schema = new Map(game.achievement.list.map(entry => [String(entry.name).toUpperCase(), entry]));
 
             let j = 0;
             for (let i in achievements) {
               if (Object.prototype.hasOwnProperty.call(achievements, i)) {
                 try {
-                  let ach = game.achievement.list.find((achievement) => {
-                    if (achievements[i].crc) {
-                      return achievements[i].crc.includes(crc32(achievement.name).toString(16)); //(SSE) crc module removes leading 0 when dealing with anything below 0x1000 -.-'
-                    } else {
-                      return achievement.name == achievements[i].name || achievement.name.toUpperCase() == achievements[i].name.toUpperCase(); //uppercase == uppercase : cdx xcom chimera (apiname doesn't match case with steam schema)
-                    }
-                  });
+                  const ach = achievements[i].crc
+                    ? game.achievement.list.find(entry => achievements[i].crc.includes(crc32(entry.name).toString(16)))
+                    : schema.get(String(achievements[i].name).toUpperCase());
                   if (!ach) throw 'ACH_NOT_FOUND_IN_SCHEMA';
 
-                  if (achievements[i].crc) {
-                    achievements[i].name = ach.name;
-                    delete achievements[i].crc;
-                  }
+                  achievements[i].name = ach.name;
+                  delete achievements[i].crc;
 
-                  let previous = cache.find((achievement) => achievement.name === ach.name) || {
+                  let previous = cache.get(ach.name.toUpperCase()) || {
                     Achieved: false,
                     CurProgress: 0,
                     MaxProgress: 0,
@@ -497,7 +449,6 @@ var app = {
       } catch (err) {
         debug.warn(err);
       }
-    });
   },
   watch_lumaPlay: async function () {
     return;
@@ -583,24 +534,26 @@ var app = {
 
       debug.log(`loading schema for ${appID} (${source})`);
 
-      let search = self.cache.find((game) => game.appid == appID);
+      let search = self.cache.find((game) => game.appid == appID && (game.source || 'steam') === source);
       let game;
 
       if (search) {
         game = search;
         debug.log('from memory cache');
       } else {
+        const requestSchema = () => SpawnNotification(['--wintype=data', '--appid=' + appID, '--source=' + source]);
         switch (source) {
           case 'steam':
-            game = await steam.loadSteamData(appID, self.options.achievement.lang, self.options.steam.apiKey);
+            game = await steam.loadSteamData(appID, self.options.achievement.lang, self.options.steam.apiKey, null, requestSchema);
             break;
           case 'gog':
-            game = await gog.loadGogData(appID);
+            game = await gog.loadGogData(appID, null, requestSchema);
             break;
           case 'epic':
-            game = await epic.loadEpicData(appID);
+            game = await epic.loadEpicData(appID, null, requestSchema);
             break;
         }
+        game.source = source;
         self.cache.push(game);
         debug.log('from file cache or remote');
       }
@@ -615,7 +568,6 @@ var app = {
 (async () => {
   try {
     await instance.lock();
-    hotkeys = require('node-hotkeys');
 
     app.start().catch((err) => {
       debug.log(err);

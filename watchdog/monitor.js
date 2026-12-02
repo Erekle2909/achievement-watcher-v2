@@ -5,6 +5,7 @@ const ini = require('@xan105/ini');
 const parentFind = require('find-up');
 const omit = require('lodash.omit');
 const fs = require('@xan105/fs');
+const nativeFs = require('fs');
 const regedit = require('regodit');
 const sse = require('./sse.js');
 
@@ -77,12 +78,12 @@ module.exports.getFolders = async (userDir_file) => {
       options: { recursive: true, filter: /([0-9]+)/, file: [files.achievement[7]] },
     },
     {
-      dir: path.join(process.env['APPDATA'], 'NemirtingasEpicEmu', '*/*/'),
-      options: { recursive: true, filter: /([0-9]+)/, file: [files.achievement[1]] },
+      dir: path.join(process.env['APPDATA'], 'NemirtingasEpicEmu'),
+      options: { source: 'epic', accountGameFolders: true, recursive: true, file: [files.achievement[1]] },
     },
     {
-      dir: path.join(process.env['APPDATA'], 'NemirtingasGalaxyEmu', '*/*/'),
-      options: { recursive: true, filter: /([0-9]+)/, file: [files.achievement[1]] },
+      dir: path.join(process.env['APPDATA'], 'NemirtingasGalaxyEmu'),
+      options: { source: 'gog', accountGameFolders: true, recursive: true, file: [files.achievement[1]] },
     },
     {
       dir: path.join(process.env['LOCALAPPDATA'], 'anadius', 'LSX emu', 'achievement_watcher'),
@@ -255,27 +256,21 @@ module.exports.getFolders = async (userDir_file) => {
             } else if (file === files.steamEmu[6]) {
               //TENOKE
               function findExeOrFolder(startPath) {
-                let currentDir = fs.statSync(startPath).isDirectory() ? path.resolve(startPath) : path.dirname(path.resolve(startPath));
+                let currentDir = path.resolve(startPath);
 
                 while (true) {
                   let entries;
                   try {
-                    entries = fs.readdirSync(currentDir);
+                    entries = nativeFs.readdirSync(currentDir, { withFileTypes: true });
                   } catch (e) {
                     break; // permission error or unreadable dir
                   }
 
                   // Check for .exe files
-                  const hasExe = entries.some((name) => name.toLowerCase().endsWith('.exe'));
+                  const hasExe = entries.some(entry => entry.isFile() && entry.name.toLowerCase().endsWith('.exe'));
 
                   // Check for "xx" folder
-                  const hasXX = entries.some((name) => {
-                    try {
-                      return fs.statSync(path.join(currentDir, name)).isDirectory() && name.toLowerCase() === 'SteamData'.toLowerCase();
-                    } catch {
-                      return false;
-                    }
-                  });
+                  const hasXX = entries.some(entry => entry.isDirectory() && entry.name.toLowerCase() === 'steamdata');
 
                   if (hasExe || hasXX) {
                     return currentDir;
@@ -289,10 +284,10 @@ module.exports.getFolders = async (userDir_file) => {
 
                 return null;
               }
-              const exeOrFolderPath = findExeOrFolder(dir);
+              const exeOrFolderPath = findExeOrFolder(dir.path);
               steamEmu.push({
                 dir: path.join(exeOrFolderPath || dir.path, 'SteamData'),
-                options: { appid: info.TENOKE.id.split('#')[0].trim(), recursive: false, file: [files.achievement[8]] },
+                options: { appid: String(info.TENOKE.id).split('#')[0].trim(), recursive: false, file: [files.achievement[8]] },
               });
             } else if (file === files.steamEmu[7]) {
               //UniverseLAN
@@ -322,9 +317,9 @@ module.exports.parse = async (filePath) => {
 
     let local;
     let file = path.parse(filePath);
-    if (file.ext == '.json') {
+    if (file.ext.toLowerCase() == '.json') {
       local = JSON.parse(await fs.readFile(filePath, 'utf8'));
-    } else if (file.base == 'stats.bin') {
+    } else if (file.base.toLowerCase() == 'stats.bin') {
       local = sse.parse(await fs.readFile(filePath));
     } else {
       local = ini.parse(await fs.readFile(filePath, 'utf8'));
@@ -346,10 +341,11 @@ module.exports.parse = async (filePath) => {
       let convert = {};
       for (let i in local.State) {
         if (Object.prototype.hasOwnProperty.call(local.State, i)) {
-          if (local.local.State[i] == '0101') {
+          if (local.State[i] == '0101') {
+            const time = Buffer.from(String(local.Time[i] || ''), 'hex');
             convert[`${i}`] = {
               Achieved: '1',
-              UnlockTime: new DataView(new Uint8Array(Buffer.from(local.Time[i].toString(), 'hex')).buffer).getUint32(0, true) || null,
+              UnlockTime: time.length >= 4 ? time.readUInt32LE(0) : 0,
             };
           }
         }
@@ -357,6 +353,7 @@ module.exports.parse = async (filePath) => {
       local = convert;
     } else if (local.ACHIEVEMENTS) {
       //TENOKE
+      const convert = {};
       for (let i in local.ACHIEVEMENTS) {
         if (!Object.prototype.hasOwnProperty.call(local.ACHIEVEMENTS, i)) continue;
         const key = i.replace(/^"|"$/g, '');
@@ -372,6 +369,7 @@ module.exports.parse = async (filePath) => {
           UnlockTime: time,
         };
       }
+      local = convert;
     } else {
       local = omit(local.ACHIEVE_DATA || local, filter);
     }
