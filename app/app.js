@@ -97,24 +97,13 @@ function updateGameBox(appid, newProgress) {
 }
 
 async function addToBlacklist(appid) {
-  try {
-    await blacklist.add(appid);
-    const index = gameList.findIndex((game) => String(game.appid) === String(appid));
-    if (index !== -1) {
-      gameList.splice(index, 1);
-    }
-    const gameEl = gameElements.get(`${appid}`);
-    if (!gameEl) return;
-    gameEl.closest('li').remove();
-    gameElements.delete(`${appid}`);
-  } catch (err) {
-    remote.dialog.showMessageBoxSync({
-      type: 'error',
-      title: 'Unexpected Error',
-      message: `Failed to add item to user blacklist`,
-      detail: `${err}`,
-    });
-  }
+  await blacklist.add(appid);
+  const index = gameList.findIndex((game) => String(game.appid) === String(appid));
+  if (index !== -1) gameList.splice(index, 1);
+  const gameEl = gameElements.get(String(appid));
+  if (!gameEl) return;
+  gameEl.closest('li').remove();
+  gameElements.delete(String(appid));
 }
 
 function normalizeSource(source) {
@@ -379,7 +368,7 @@ var app = {
               icon: nativeImage.createFromPath(path.join(appPath, 'resources/img/cross.png')),
               label: 'Archive',
               click() {
-                addToBlacklist(appid);
+                window.archiveUI.archive(appid, self.find('.title').text(), self[0]);
               },
             })
           );
@@ -995,7 +984,7 @@ var app = {
     try {
       app.onStart();
 
-      remote.app.on('second-instance', (event, argv, cwd) => {
+      ipcRenderer.on('library-protocol-arguments', (_event, argv) => {
         app.args = getArgs(argv);
         if (app.args.appid && app.args.name) {
           achievementUnlocked(app.args.appid, { name: app.args.name });

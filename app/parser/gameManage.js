@@ -20,13 +20,20 @@ function requireAppid(id) {
   if (!/^[1-9][0-9]{0,9}$/.test(String(id)) || Number(id) > 0xffffffff) throw new Error('A valid numeric Steam App ID is required');
 }
 
-// A junction or symlink anywhere below the configured profile can redirect a
-// legitimate-looking save/cache path. Resolve every existing candidate before using it.
+// Inspect the path components themselves. realpath() also expands harmless
+// Windows 8.3 aliases, which are common in user profiles and TEMP.
 async function localEntry(candidate, type) {
   try {
     const stat = await fsp.lstat(candidate);
-    return !stat.isSymbolicLink() && (type === 'dir' ? stat.isDirectory() : stat.isFile()) &&
-      path.relative(path.resolve(candidate), await fsp.realpath(candidate)) === '';
+    if (type === 'dir' ? !stat.isDirectory() : !stat.isFile()) return false;
+    let child = path.resolve(candidate);
+    let parent = path.dirname(child);
+    while (parent !== child) {
+      if ((await fsp.lstat(parent)).isSymbolicLink()) return false;
+      child = parent;
+      parent = path.dirname(parent);
+    }
+    return !stat.isSymbolicLink();
   } catch (err) {
     if (err.code === 'ENOENT' || err.code === 'ENOTDIR') return false;
     throw err;

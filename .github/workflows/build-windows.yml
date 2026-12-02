@@ -67,16 +67,40 @@ jobs:
             app/dist/SHA256SUMS.txt
             app/dist/SIGNATURE.txt
           if-no-files-found: error
-      - name: Exercise install, upgrade, coexistence and uninstall
+  installer-smoke:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        previous: ['2.0.33', '2.1.0']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.23.0
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-x64-candidate
+          path: candidate-artifact
+      - name: Exercise install, upgrade, recording continuity and uninstall
         shell: pwsh
         env:
           AW_INSTALLER_SMOKE: '1'
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
-        run: ./scripts/smoke-installer.ps1 -Installer (Resolve-Path 'app/dist/Achievement.Watcher.Setup.2.1.1.exe')
+          AW_PREVIOUS_VERSION: ${{ matrix.previous }}
+        run: |
+          $installer = Get-Item candidate-artifact/Achievement.Watcher.Setup.2.1.1.exe
+          $expected = ((Get-Content candidate-artifact/SHA256SUMS.txt -Raw).Trim() -split '\s+')[0]
+          if ((Get-FileHash $installer.FullName -Algorithm SHA256).Hash -ne $expected) { throw 'Downloaded installer hash differs from the build.' }
+          ./scripts/smoke-installer.ps1 -Installer $installer.FullName -PreviousVersion $env:AW_PREVIOUS_VERSION
       - name: Upload installer smoke evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: windows-installer-smoke
+          name: windows-installer-smoke-from-${{ matrix.previous }}
           path: artifacts/installer-smoke/
           if-no-files-found: warn

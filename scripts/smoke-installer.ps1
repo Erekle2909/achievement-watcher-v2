@@ -1,11 +1,16 @@
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$Installer)
+param([Parameter(Mandatory)][string]$Installer,
+      [ValidateSet('2.0.33','2.1.0')][string]$PreviousVersion = '2.1.0')
 
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_OS -ne 'Windows' -or
     $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:AW_INSTALLER_SMOKE -ne '1') {
     throw 'This installer acceptance test requires an opted-in GitHub-hosted Windows runner.'
 }
+. (Join-Path $PSScriptRoot 'installer-smoke/recording.ps1')
+Add-Type -AssemblyName UIAutomationClient
+Add-Type -AssemblyName UIAutomationTypes
+Add-Type -AssemblyName System.Drawing
 
 $artifact = (Resolve-Path -LiteralPath $Installer).Path
 $candidateVersion = [regex]::Match([IO.Path]::GetFileName($artifact), '^Achievement\.Watcher\.Setup\.(\d+\.\d+\.\d+)\.exe$').Groups[1].Value
@@ -23,6 +28,7 @@ $awLog = Join-Path $userData 'logs/notification.log'
 $installedRoot = $null
 $nodeScript = Join-Path $scratch 'watchdog.js'
 $marker = 'InstallerSmoke-' + [Guid]::NewGuid().ToString('N')
+$lastObsFrame = 0
 
 function Record([string]$Check, [object]$Result) {
     $row = [ordered]@{ utc = [DateTime]::UtcNow.ToString('o'); check = $Check; result = $Result }
@@ -74,7 +80,13 @@ function Check-Coexistence([string]$Phase) {
     $null = Wait-Until "unrelated Node heartbeat after $Phase" {
         (Test-Path -LiteralPath $beat) -and (((Get-Date).ToUniversalTime() - (Get-Item -LiteralPath $beat).LastWriteTimeUtc).TotalSeconds -lt 3)
     } 5
-    Record "$Phase coexistence" "OBS PID $($obsProcess.Id), unrelated Node PID $($sentinel.Id)"
+    $status = Wait-Until "OBS encoded new frames after $Phase" {
+        $s = Read-SmokeRecording $recordFixture
+        if ($s -and $s.stops -ne 0) { throw 'OBS recording stopped during a candidate operation.' }
+        if ($s -and $s.frames -gt $script:lastObsFrame -and ([DateTimeOffset]::UtcNow.ToUnixTimeSeconds() - $s.sampled) -le 3) { $s }
+    } 12
+    $script:lastObsFrame = $status.frames
+    Record "$Phase coexistence" @{ obsPid = $obsProcess.Id; unrelatedNodePid = $sentinel.Id; encodedFrames = $status.frames; sampled = $status.sampled }
 }
 function Installed-Process([string]$executable) {
     $name = [IO.Path]::GetFileNameWithoutExtension($executable)
@@ -88,10 +100,15 @@ function Launch-And-Check([string]$Phase, [string]$GameId) {
     $saveDir = Join-Path $env:PROGRAMDATA "Steam/$GameId/stats"
     $schemaDir = Join-Path $userData 'steam_cache/schema/english'
     $null = New-Item -ItemType Directory -Force -Path $saveDir,$schemaDir
+    $iconDir = Join-Path $userData "steam_cache/icon/$GameId"
+    $null = New-Item -ItemType Directory -Force -Path $iconDir
+    $bitmap = [Drawing.Bitmap]::new(16,16)
+    try { $bitmap.Save((Join-Path $iconDir 'fixture.png'), [Drawing.Imaging.ImageFormat]::Png) } finally { $bitmap.Dispose() }
+    $title = "Acceptance unlock $GameId"
     $schema = @{ appid = $GameId; name = 'Installer Smoke Fixture'; source = 'steam'
-        achievement = @{ total = 1; list = @(@{name = 'FIRST'; displayName = 'First unlock'; description = 'A synthetic acceptance fixture' }) } }
+        achievement = @{ total = 1; list = @(@{name = 'FIRST'; displayName = $title; description = 'A synthetic acceptance fixture'; icon='fixture.png'; icongray='fixture.png' }) } }
     [IO.File]::WriteAllText((Join-Path $schemaDir "$GameId.db"), (ConvertTo-Json $schema -Depth 6))
-    $main = Start-Process -FilePath $mainExe -WorkingDirectory $installedRoot -PassThru
+    $main = Start-Process -FilePath $mainExe -WorkingDirectory $installedRoot -ArgumentList '--force-renderer-accessibility' -PassThru
     $window = Wait-Until "$Phase Electron window" {
         Installed-Process $mainExe | Where-Object { $_.MainWindowHandle -ne 0 -and $_.Responding } | Select-Object -First 1
     }
@@ -107,6 +124,27 @@ function Launch-And-Check([string]$Phase, [string]$GameId) {
     }
     $timestamp = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
     [IO.File]::WriteAllText((Join-Path $saveDir 'achievements.ini'), "[FIRST]`nAchieved=1`nUnlockTime=$timestamp`n")
+    $shown = Wait-Until "$Phase visible Chromium notification with the expected fixture title" {
+        $windowName = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty,'Achievement Notification')
+        $textName = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty,$title)
+        foreach ($toast in [Windows.Automation.AutomationElement]::RootElement.FindAll([Windows.Automation.TreeScope]::Children,$windowName)) {
+            try {
+                $owner = Get-Process -Id $toast.Current.ProcessId -ErrorAction SilentlyContinue
+                if ($owner.Path -ne $mainExe -or $toast.Current.IsOffscreen) { continue }
+                $text = $toast.FindFirst([Windows.Automation.TreeScope]::Descendants,$textName)
+                if ($text -and -not $text.Current.IsOffscreen -and $text.Current.BoundingRectangle.Width -gt 0) {
+                    return $toast.Current.BoundingRectangle
+                }
+            } catch [Windows.Automation.ElementNotAvailableException] { }
+        }
+    } 40
+    $pic = [Drawing.Bitmap]::new([int]$shown.Width,[int]$shown.Height)
+    $graphics = [Drawing.Graphics]::FromImage($pic)
+    try {
+        $graphics.CopyFromScreen([int]$shown.Left,[int]$shown.Top,0,0,$pic.Size)
+        $pic.Save((Join-Path $evidence "$Phase-notification.png"),[Drawing.Imaging.ImageFormat]::Png)
+    } finally { $graphics.Dispose(); $pic.Dispose() }
+    Record "$Phase visible Chromium notification" $title
     $cache = Join-Path $userData "steam_cache/data/$GameId.db"
     $null = Wait-Until "$Phase real watchdog save ingestion" {
         if (Test-Path -LiteralPath $cache) {
@@ -121,11 +159,13 @@ function Launch-And-Check([string]$Phase, [string]$GameId) {
 
 try {
     if (Installed-Entry) { throw 'Runner already has Achievement Watcher installed.' }
-    $localOld = Join-Path $scratch 'Achievement.Watcher.Setup.2.0.33.exe'
-    Download-Verified 'https://github.com/Erekle2909/achievement-watcher-v2/releases/download/v2.0.33/Achievement.Watcher.Setup.2.0.33.exe' $localOld '5bd5828305f58adca79d8c7cbbf77f3d7f01f55d44f284757d90b25e91f9e455'
+    $digests = @{ '2.0.33'='5bd5828305f58adca79d8c7cbbf77f3d7f01f55d44f284757d90b25e91f9e455'; '2.1.0'='c3fe0471531d7f38ecc05a76dc974dc981beb52d07376a627f1752e7c68de448' }
+    $oldName = "Achievement.Watcher.Setup.$PreviousVersion.exe"
+    $localOld = Join-Path $scratch $oldName
+    Download-Verified "https://github.com/Erekle2909/achievement-watcher-v2/releases/download/v$PreviousVersion/$oldName" $localOld $digests[$PreviousVersion]
     # This historical installer closes OBS by image name. Run it before the independent session exists.
     Run-Setup $localOld
-    $old = Wait-Install '2.0.33'
+    $old = Wait-Install $PreviousVersion
     Record 'Historical installation' $old.root
 
     $null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $cfg)
@@ -139,8 +179,17 @@ lang=english
 startAtLogin=false
 keepRunning=false
 [notification]
-notify=false
+notify=true
 rumble=false
+[overlay]
+duration=200
+[notification_transport]
+chromium=true
+toast=false
+gntp=false
+websocket=false
+[notification_toast]
+customToastAudio=0
 [notification_advanced]
 checkIfProcessIsRunning=false
 [souvenir_screenshot]
@@ -155,7 +204,9 @@ obsConsent=false
     $obsRoot = Join-Path $scratch 'independent-obs'
     Expand-Archive -LiteralPath $obsZip -DestinationPath $obsRoot
     $obsExe = (Get-ChildItem -LiteralPath $obsRoot -Recurse -Filter 'obs64.exe' -File | Select-Object -First 1).FullName
-    $obsProcess = Start-Process -FilePath $obsExe -WorkingDirectory (Split-Path -Parent $obsExe) -ArgumentList '--portable','--multi','--disable-shutdown-check','--disable-updater','--disable-missing-files-check','--only-bundled-plugins' -WindowStyle Hidden -PassThru
+    $recordFixture = Join-Path $scratch 'independent-recording'
+    Initialize-SmokeRecording $obsRoot $recordFixture
+    $obsProcess = Start-Process -FilePath $obsExe -WorkingDirectory (Split-Path -Parent $obsExe) -ArgumentList '--portable','--multi','--profile','Acceptance','--collection','Acceptance','--disable-shutdown-check','--disable-updater','--disable-missing-files-check','--only-bundled-plugins' -WindowStyle Hidden -PassThru
     $obsLog = Wait-Until 'an independent initialized OBS session' {
         if ($obsProcess.HasExited) { throw "Independent OBS exited with $($obsProcess.ExitCode)." }
         Get-ChildItem -Path "$obsRoot/config/obs-studio/logs/*.txt" -ErrorAction SilentlyContinue |
@@ -176,7 +227,14 @@ obsConsent=false
     Record 'Upgrade preserved settings and path' $installedRoot
     Check-Coexistence 'after upgrade'
     Launch-And-Check 'upgrade' '919901'
-
+    $candidateWindow = Installed-Process (Join-Path $installedRoot 'Achievement Watcher.exe') | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+    if (-not $candidateWindow.CloseMainWindow()) { throw 'The installed application rejected a normal window close.' }
+    $null = Wait-Until 'normal application quit after upgrade' { -not (Installed-Process (Join-Path $installedRoot 'Achievement Watcher.exe')) }
+    Check-Coexistence 'after normal application quit'
+    $null = Start-Process -FilePath (Join-Path $installedRoot 'Achievement Watcher.exe') -WorkingDirectory $installedRoot -PassThru
+    $null = Wait-Until 'application relaunched for a running uninstall' {
+        Installed-Process (Join-Path $installedRoot 'Achievement Watcher.exe') | Where-Object { $_.MainWindowHandle -ne 0 }
+    }
     Run-Setup $candidate.uninstall
     $null = Wait-Until 'candidate uninstalled, including its daemon' {
         -not (Installed-Entry) -and -not (Installed-Process (Join-Path $installedRoot 'node/node.exe')) -and
@@ -197,7 +255,7 @@ obsConsent=false
     Check-Coexistence 'after clean install'
     # Confirm the real first-run UI on an empty application profile before adding our synthetic test preferences.
     $mainExe = Join-Path $installedRoot 'Achievement Watcher.exe'
-    $null = Start-Process -FilePath $mainExe -WorkingDirectory $installedRoot -PassThru
+    $null = Start-Process -FilePath $mainExe -WorkingDirectory $installedRoot -ArgumentList '--force-renderer-accessibility' -PassThru
     $freshWindow = Wait-Until 'clean profile first-run UI' {
         Installed-Process $mainExe | Where-Object { $_.MainWindowHandle -ne 0 -and $_.Responding } | Select-Object -First 1
     }
@@ -210,11 +268,35 @@ obsConsent=false
         -not (Installed-Entry) -and -not (Installed-Process (Join-Path $installedRoot 'node/node.exe')) -and -not (Test-Path -LiteralPath $mainExe)
     } 120
     Check-Coexistence 'after final uninstall'
+    [IO.File]::WriteAllText((Join-Path $recordFixture 'finish-recording'), 'finish')
+    $finished = Wait-Until 'fixture OBS finalized its continuous recording' {
+        $s = Read-SmokeRecording $recordFixture
+        if ($s -and $s.stops -eq 1) { $s }
+    } 20
+    $movies = @(Get-ChildItem -LiteralPath (Join-Path $recordFixture 'video') -Filter '*.mkv' -File)
+    if ($movies.Count -ne 1 -or $movies[0].Length -lt 1000) { throw 'Expected exactly one finalized recording.' }
+    $wallSeconds = $finished.sampled - $finished.started
+    $encodedSeconds = $finished.frames / 15.0
+    if ($wallSeconds -lt 4 -or [Math]::Abs($encodedSeconds - $wallSeconds) -gt [Math]::Max(3,$wallSeconds * 0.08)) {
+        throw "Recording time discontinuity: $encodedSeconds encoded seconds versus $wallSeconds wall seconds."
+    }
+    Copy-Item -LiteralPath $movies[0].FullName -Destination (Join-Path $evidence 'offline-color-recording.mkv')
+    Record 'Continuous offline recording' @{ encodedFrames=$finished.frames; fps=15; encodedSeconds=$encodedSeconds; wallSeconds=$wallSeconds; bytes=$movies[0].Length }
+    if (Get-Command ffprobe -ErrorAction SilentlyContinue) {
+        $probe = (& ffprobe -v error -select_streams v:0 -count_frames -show_entries 'stream=codec_name,width,height,nb_read_frames:format=duration' -of json $movies[0].FullName) -join "`n"
+        if ($LASTEXITCODE) { throw 'ffprobe could not decode the recorded stream.' }
+        $verified = $probe | ConvertFrom-Json
+        if ($verified.streams.Count -ne 1 -or $verified.streams[0].codec_name -ne 'h264' -or $verified.streams[0].width -ne 320 -or $verified.streams[0].height -ne 180 -or [Math]::Abs([double]$verified.format.duration - $encodedSeconds) -gt 3) { throw 'Finalized video stream disagrees with OBS output events.' }
+        [IO.File]::WriteAllText((Join-Path $evidence 'ffprobe.json'),$probe)
+    }
     Record 'Acceptance' 'passed'
 } catch {
     Record 'Acceptance failure' $_.Exception.Message
     throw
 } finally {
+    if ($recordFixture -and (Test-Path -LiteralPath (Join-Path $recordFixture 'recording.events'))) {
+        Copy-Item -LiteralPath (Join-Path $recordFixture 'recording.events') -Destination $evidence -ErrorAction SilentlyContinue
+    }
     if ($obsLog) { Copy-Item -LiteralPath $obsLog.FullName -Destination (Join-Path $evidence 'independent-obs.log') -ErrorAction SilentlyContinue }
     elseif ($obsRoot -and (Test-Path -LiteralPath $obsRoot)) {
         Get-ChildItem -LiteralPath $obsRoot -Filter '*.txt' -File -Recurse -ErrorAction SilentlyContinue |

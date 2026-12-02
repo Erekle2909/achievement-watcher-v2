@@ -1,5 +1,13 @@
 > For changes before v2.0, see the original Achievement Watcher repository: https://github.com/xan105/Achievement-Watcher
 
+## [2.1.1] — Unreleased candidate
+
+- Windows install, upgrade and uninstall now identify Achievement Watcher processes by the selected installation path. An unrelated Node process or OBS session can keep running.
+- Updated the watchdog to Node 24 LTS. Native Windows toast notifications and the PowerShell transport preserve Unicode text, images, progress and activation. The overlay hotkey uses Windows’ RegisterHotKey API.
+- Improved handling of repeated save-file changes and recovery from interrupted DLL operations. The installer retains both verified Goldberg builds and identifies the exact upstream releases.
+- Windows builds install from checked-in lockfiles, verify the bundled runtime, test native modules and audit production packages. Verification builds include SHA-256 checksums and Authenticode status. The verification workflow records GitHub build provenance; this candidate is unsigned.
+- Updated installation instructions, source attribution, bundled license texts and the supported Windows build toolchain.
+
 ## [2.1.0] - 2026-12-01
 
 ### Added

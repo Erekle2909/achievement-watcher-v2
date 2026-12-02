@@ -2038,6 +2038,9 @@ try {
       });
     })
     .on('second-instance', async (event, argv, cwd) => {
+      if (argv.some(value => typeof value === 'string' && value.startsWith('ach:')) && MainWin && !MainWin.isDestroyed()) {
+        MainWin.webContents.send('library-protocol-arguments', argv);
+      }
       const args = minimist(argv.slice(1));
       parseArgs(args);
     });

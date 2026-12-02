@@ -70,3 +70,26 @@ test('deleteGameData reports a failing trash without throwing', async () => {
   assert.strictEqual(res.ok, false);
   assert.ok(res.errors.length >= 1);
 });
+
+
+test('Windows short paths for ordinary save folders remain valid', { skip: process.platform !== 'win32' }, async (t) => {
+  const { base, roots } = await scaffold();
+  t.after(() => fs.rm(base, { recursive: true, force: true }));
+  const { execFileSync } = require('node:child_process');
+  // Ask cmd for the alias of its current directory. The command contains no fixture data.
+  const shortRoot = execFileSync('cmd.exe', ['/d', '/c', 'for %I in (.) do @echo %~sI'],
+    { cwd: roots[0], encoding: 'utf8', windowsHide: true, windowsVerbatimArguments: true }).trim();
+  if (path.relative(shortRoot, await fs.realpath(roots[0])) === '') {
+    t.skip('Short names are disabled on this volume');
+    return;
+  }
+  assert.deepStrictEqual(await findSaveFolders('2215430', { roots: [shortRoot] }), [path.join(shortRoot, '2215430')]);
+});
+
+test('save folders reached through a directory junction are excluded', async (t) => {
+  const { base, roots } = await scaffold();
+  t.after(() => fs.rm(base, { recursive: true, force: true }));
+  const alias = path.join(base, 'linked saves');
+  await fs.symlink(roots[0], alias, process.platform === 'win32' ? 'junction' : 'dir');
+  assert.deepStrictEqual(await findSaveFolders('2215430', { roots: [alias] }), []);
+});
