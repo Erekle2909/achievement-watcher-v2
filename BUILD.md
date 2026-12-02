@@ -7,8 +7,8 @@ From the checkout root in PowerShell, run each command and check its exit code b
 ```powershell
 npm.cmd run setup
 npm.cmd test
-npm.cmd --prefix app audit --omit=dev
-npm.cmd --prefix watchdog audit --omit=dev
+npm.cmd --prefix app audit --include=dev
+npm.cmd --prefix watchdog audit --include=dev
 npm.cmd run build
 ```
 

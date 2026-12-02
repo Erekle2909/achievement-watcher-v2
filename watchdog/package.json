@@ -15,7 +15,7 @@
   "author": "Anthony Beaumont",
   "license": "LGPL-3.0-only",
   "devDependencies": {
-    "patch-package": "^6.2.2"
+    "patch-package": "8.0.1"
   },
   "dependencies": {
     "@xan105/fs": "^1.2.0",

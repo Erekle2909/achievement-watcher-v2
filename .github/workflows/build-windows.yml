@@ -29,12 +29,12 @@ jobs:
           python-version: '3.11'
       - name: Install from lockfiles and verify native modules
         run: npm run setup
-      - name: Audit production packages
+      - name: Audit application and build dependencies
         shell: pwsh
         run: |
-          npm --prefix app audit --omit=dev
+          npm --prefix app audit --include=dev
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          npm --prefix watchdog audit --omit=dev
+          npm --prefix watchdog audit --include=dev
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Test
         run: npm test
