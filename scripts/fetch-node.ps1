@@ -9,7 +9,11 @@ $archiveFile = Join-Path ([IO.Path]::GetTempPath()) ("aw-node-" + [guid]::NewGui
 try {
     $url = "https://nodejs.org/dist/$version/node-$build.zip"
     Invoke-WebRequest -Uri $url -OutFile $archiveFile -UseBasicParsing
-    if ((Get-FileHash -LiteralPath $archiveFile -Algorithm SHA256).Hash -ne $expected) {
+    $sha = [Security.Cryptography.SHA256]::Create()
+    $stream = [IO.File]::OpenRead($archiveFile)
+    try { $actual = [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-', '') }
+    finally { $sha.Dispose(); $stream.Dispose() }
+    if ($actual -ne $expected) {
         throw 'Node distribution checksum mismatch'
     }
     Add-Type -AssemblyName System.IO.Compression.FileSystem

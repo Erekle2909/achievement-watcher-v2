@@ -51,15 +51,22 @@ extraFiles:
   # folder, so the watchdog's dependencies are copied as their own entry.
   - from: ../watchdog/node_modules
     to: ./watchdog/node_modules
+    filter:
+      - '**/*'
+      - '!**/build/**/*.obj'
+      - '!**/build/**/*.pdb'
+      - '!**/build/**/*.ilk'
+      - '!**/build/**/*.exp'
+      - '!**/build/**/*.lib'
+      - '!**/build/**/obj/**'
+      - '!**/build/**/*.tlog'
+      - '!**/build/*.{sln,vcxproj,filters}'
 
   - from: ../node
     to: ./node
 
   - from: ../nw
     to: ./nw
-
-  - from: ../obs
-    to: ./obs
 
   - from: ./media
     to: resources/userData/Media
@@ -77,17 +84,17 @@ extraFiles:
   - from: ../resources/dll-bank
     to: resources/dll-bank
 
-  - from: ../obs/config/obs-studio/basic/profiles
-    to: resources/userData/obs
-
-  - from: ../obs/config/obs-studio/basic/scenes
-    to: resources/userData/obs
-    filter:
-      - '!**.json.bak'
-
   - from: ../setup/{{app}}
     to: .
     filter:
       - '**'
       - '!resources/**'
       - '!AchievementWatcher.exe'
+      - '!LICENSE'
+
+  - from: ../LICENSE
+    to: LICENSE
+  - from: ../NOTICE.md
+    to: NOTICE.md
+  - from: ../setup/{{app}}/LICENSE
+    to: licenses/GPL-3.0.txt

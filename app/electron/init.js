@@ -2029,7 +2029,7 @@ try {
     })
     .on('before-quit', () => {
       app.isQuitting = true;
-      if (ownedWatchdog && configJS?.watchdog?.keepRunning === false) ownedWatchdog.kill();
+      if (ownedWatchdog && settingsJS?.load().watchdog.keepRunning === false) ownedWatchdog.kill();
     })
     .on('web-contents-created', (event, contents) => {
       contents.setWindowOpenHandler(() => ({ action: 'deny' }));

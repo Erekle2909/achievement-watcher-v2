@@ -86,16 +86,29 @@ async function scanLibrary(discoveryOptions) {
         history: [],
       };
     } else {
-      registry[d.appid].installFolder = d.installFolder;
-      registry[d.appid].discoveredVia = d.discoveredVia;
+      const game = registry[d.appid];
+      // A recovery record belongs to the original folder, even after the user moves
+      // a game or installs a second copy with the same ID.
+      if (game.pending) continue;
+      if (game.installFolder && game.installFolder !== d.installFolder) {
+        for (const entry of game.history || []) {
+          if (!entry.installFolder) entry.installFolder = game.installFolder;
+        }
+      }
+      game.installFolder = d.installFolder;
+      game.discoveredVia = d.discoveredVia;
     }
   }
 
   for (const [appid, g] of Object.entries(registry)) {
-    if (g.pending) await recoverGame(registry, g);
+    if (g.pending) {
+      try { await recoverGame(registry, g); }
+      catch (err) { await log(`Recovery pending for ${appid}: ${err.message}`); continue; }
+    }
     const dllPath = path.join(g.installFolder || '', 'steam_api64.dll');
     const state = await classify(dllPath, bank);
     registry[appid].dllState = state;
+    registry[appid].canRevert = !!lastBackup(g);
     registry[appid].lastScan = new Date().toISOString();
     await log(`scanned ${appid} (${g.name}): verdict=${state.verdict}`);
   }
@@ -128,13 +141,14 @@ async function swapGame(appid) {
     gameName: game.name,
     crackSignature: game.dllState?.crackSignature || null,
     beforeChange: async backup => {
-      game.pending = { action: 'swap', backup };
+      game.pending = { action: 'swap', backup, installFolder: game.installFolder };
       await saveRegistry(registry);
     },
   });
 
   const historyEntry = {
     ts: new Date().toISOString(),
+    installFolder: game.installFolder,
     action: 'swap',
     from: { hash: game.dllState?.hash, matchedId: game.dllState?.matchedBankId },
     to:   { bankId: target.id },
@@ -175,7 +189,7 @@ async function revertGame(appid) {
     isGameRunning: () => isGameRunning(game),
     gameName: game.name,
     beforeChange: async backup => {
-      game.pending = { action: 'revert', backup };
+      game.pending = { action: 'revert', backup, installFolder: game.installFolder };
       await saveRegistry(registry);
     },
   });
@@ -183,6 +197,7 @@ async function revertGame(appid) {
     ts: new Date().toISOString(),
     action: 'revert',
     backup: lastSwap.backup,
+    installFolder: game.installFolder,
     from: { bankId: lastSwap.to.bankId },
     success: result.ok,
     error: result.ok ? null : { code: result.error.code, userMessage: result.error.userMessage },
@@ -199,7 +214,7 @@ async function revertGame(appid) {
 function lastBackup(game) {
   const stack = [];
   for (const entry of game.history || []) {
-    if (!entry.success) continue;
+    if (!entry.success || (entry.installFolder && path.relative(entry.installFolder, game.installFolder) !== '')) continue;
     if (entry.action === 'swap' && entry.backup) stack.push(entry);
     if (entry.action === 'revert' && (!entry.backup || stack[stack.length - 1]?.backup === entry.backup)) stack.pop();
   }
@@ -209,12 +224,13 @@ function lastBackup(game) {
 async function recoverGame(registry, game) {
   const pending = game.pending;
   if (!pending) return;
-  const result = await revert({ installFolder: game.installFolder, backupPath: pending.backup,
-    gameName: game.name, isGameRunning: () => isGameRunning(game) });
+  const installFolder = pending.installFolder || game.installFolder;
+  const result = await revert({ installFolder, backupPath: pending.backup,
+    gameName: game.name, isGameRunning: () => isGameRunning({installFolder}) });
   if (!result.ok) throw result.error;
   game.history = game.history || [];
   game.history.push({ ts: new Date().toISOString(), action: pending.action === 'revert' ? 'revert' : 'rollback',
-    backup: pending.backup, success: true });
+    backup: pending.backup, installFolder, success: true });
   delete game.pending;
   game.canRevert = !!lastBackup(game);
   await saveRegistry(registry);
@@ -222,9 +238,13 @@ async function recoverGame(registry, game) {
 
 async function recoverPending() {
   const registry = await loadRegistry();
+  const errors = [];
   for (const game of Object.values(registry)) {
-    if (game.pending) await recoverGame(registry, game);
+    if (!game.pending) continue;
+    try { await recoverGame(registry, game); }
+    catch (error) { errors.push(error.message); }
   }
+  if (errors.length) throw Error(errors.join(', '));
 }
 
 // The single-instance Electron main process owns the registry. Keep its read/modify/write

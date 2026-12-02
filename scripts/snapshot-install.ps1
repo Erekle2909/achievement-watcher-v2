@@ -20,11 +20,9 @@ $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $zip   = Join-Path $OutDir "AchievementWatcher-SmartGoldberg-$stamp.zip"
 
 Write-Host "[snapshot] stopping running instance..." -ForegroundColor Cyan
-Get-Process 'Achievement Watcher' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-Get-CimInstance Win32_Process -Filter "Name='node.exe'" -ErrorAction SilentlyContinue |
-  Where-Object { $_.CommandLine -like '*Achievement Watcher*watchdog*' } |
-  ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
-Start-Sleep -Milliseconds 800
+$stopScript = Join-Path (Split-Path -Parent $PSScriptRoot) 'app\build\close-installed-app.ps1'
+& powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $stopScript -InstallRoot $InstallPath
+if ($LASTEXITCODE) { throw 'Could not close the selected installation.' }
 
 Write-Host "[snapshot] compressing $InstallPath ..." -ForegroundColor Cyan
 Compress-Archive -Path (Join-Path $InstallPath '*') -DestinationPath $zip -CompressionLevel Optimal -Force

@@ -1,13 +1,9 @@
-# Legal Notice
+# Notices and corresponding source
 
-Achievement Watcher is licensed under the [LGPL-3.0 License](./LICENSE).
+Achievement Watcher is distributed under the GNU Lesser General Public License version 3. The installer includes the project's LGPL text as `LICENSE`, the accompanying GPLv3 text as `licenses/GPL-3.0.txt`, and this notice as `NOTICE.md`.
 
-## Contributors
-
-- **Xan105** – Original author of Achievement Watcher (v1.6.8 and earlier)
-- **Darktakayanagi** – Maintainer of this fork, developer of v2.0 and later
-
-## Third-Party Libraries
-
-- **OBS Studio** – GPLv2, used for video souvenir capture
-- **Chromium Notifications** – integrated from [@PSerban93](https://github.com/PSerban93)
+- **Achievement Watcher** originated with [Xan105](https://github.com/xan105/Achievement-Watcher). [Darktakayanagi](https://github.com/darktakayanagi/Achievement-Watcher) developed the 2.0 series. Source for this fork is maintained in [Erekle2909/achievement-watcher-v2](https://github.com/Erekle2909/achievement-watcher-v2).
+- **Goldberg Steam Emulator / GBE Fork** is available under the license included in `resources/dll-bank/LICENSE`. The active experimental DLL pair matches the [May 30, 2026 source and release](https://github.com/Detanup01/gbe_fork/releases/tag/release-2026_05_30), asset `emu-win-release-vs22.7z`. The legacy pair, historically stored under a March 20 identifier for compatibility, matches the [March 13, 2025 source and release](https://github.com/Detanup01/gbe_fork/releases/tag/release-2025_03_13), asset `emu-win-release.7z`. Both pairs are from the experimental x64 directory. The bank manifest records the SHA-256 values of the DLLs.
+- **Node.js** is distributed with its third-party notices and license under `node/LICENSE`. Electron and Chromium include `LICENSE.electron.txt` and `LICENSES.chromium.html`. Other packaged modules retain the license texts supplied by their authors.
+- **OBS Studio**, provided by the [OBS Project](https://github.com/obsproject/obs-studio), is an optional separate download with its own licenses.
+- **Virtual Audio Capturer** retains its distribution notice under `loopback/LICENSE.txt`. Chromium notifications include work by [PSerban93](https://github.com/PSerban93).

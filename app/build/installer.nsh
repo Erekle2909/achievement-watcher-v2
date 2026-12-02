@@ -2,8 +2,12 @@
 
 !macro customCheckAppRunning
   InitPluginsDir
+  StrCpy $PowerShellPath "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe"
+  ${If} ${FileExists} "$WINDIR\Sysnative\WindowsPowerShell\v1.0\powershell.exe"
+    StrCpy $PowerShellPath "$WINDIR\Sysnative\WindowsPowerShell\v1.0\powershell.exe"
+  ${EndIf}
   File /oname=$PLUGINSDIR\aw-close-installed.ps1 "${BUILD_RESOURCES_DIR}\close-installed-app.ps1"
-  nsExec::ExecToLog '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\aw-close-installed.ps1" -InstallRoot "$INSTDIR"'
+  nsExec::ExecToLog '"$PowerShellPath" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\aw-close-installed.ps1" -InstallRoot "$INSTDIR"'
   Pop $0
   ${If} $0 != 0
     SetErrorLevel 1
@@ -14,7 +18,7 @@
   ReadRegStr $1 HKCU "${INSTALL_REGISTRY_KEY}" "InstallLocation"
   ${If} $1 != ""
   ${AndIf} $1 != $INSTDIR
-    nsExec::ExecToLog '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\aw-close-installed.ps1" -InstallRoot "$1"'
+    nsExec::ExecToLog '"$PowerShellPath" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\aw-close-installed.ps1" -InstallRoot "$1"'
     Pop $0
     ${If} $0 != 0
       SetErrorLevel 1

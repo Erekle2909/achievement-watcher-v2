@@ -16,20 +16,21 @@
     },
     {
       "id": "gbe-fork-experimental-2025-03-20",
-      "label": "GBE FORK experimental (previous — 2025-03-20)",
+      "label": "GBE FORK experimental (previous — 2025-03-13)",
       "source_url": "https://github.com/Detanup01/gbe_fork",
-      "release_date": "2025-03-20",
+      "release_date": "2025-03-13",
       "bundled": true,
       "bundle_dir": "gbe-fork-2025-03-20",
       "local_path": "gbe-fork-2025-03-20",
       "sha256_api": "76B8878C1FDE0A0F450D59259FD31DB3B0C033650364ED502854AAF7E69C4A16",
-      "sha256_steamclient": "B7D54E9835032609383F12692088186A7C6DF1853FD4B8A1B53D2550E25AE155"
+      "sha256_steamclient": "B7D54E9835032609383F12692088186A7C6DF1853FD4B8A1B53D2550E25AE155",
+      "release_tag": "release-2025_03_13"
     }
   ],
   "known_good_hashes": [
     {
       "sha256": "76B8878C1FDE0A0F450D59259FD31DB3B0C033650364ED502854AAF7E69C4A16",
-      "label": "GBE FORK experimental 2025-03-20",
+      "label": "GBE FORK experimental 2025-03-13",
       "family": "goldberg"
     }
   ],

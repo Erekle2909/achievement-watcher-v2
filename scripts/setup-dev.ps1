@@ -13,13 +13,17 @@ function Run([string]$command, [string[]]$arguments) {
     if ($LASTEXITCODE -ne 0) { throw "$command $($arguments -join ' ') exited $LASTEXITCODE" }
 }
 
-Run powershell @('-NoProfile','-ExecutionPolicy','Bypass','-File', (Join-Path $PSScriptRoot 'fetch-node.ps1'))
+& (Join-Path $PSScriptRoot 'fetch-node.ps1')
 Push-Location $app
 try {
     Run $npm @('ci','--ignore-scripts','--no-audit','--no-fund')
     Run (Join-Path $app 'node_modules\.bin\patch-package.cmd') @()
     # Native modules and the Electron executable are the only needed app lifecycle steps.
-    Run $npm @('rebuild','canvas','registry-js','electron','--foreground-scripts')
+    Run $npm @('rebuild','canvas','registry-js','--foreground-scripts')
+    Run node @((Join-Path $app 'node_modules\electron\install.js'))
+    if (!(Test-Path -LiteralPath (Join-Path $app 'node_modules\electron\dist\electron.exe'))) {
+        throw 'Electron Windows development binary is missing.'
+    }
 } finally { Pop-Location }
 
 Push-Location $watchdog
@@ -31,6 +35,6 @@ try {
         try { Run $runtime @($gyp,'rebuild','--napi_build_version=3') }
         finally { Pop-Location }
     }
-    Run powershell @('-NoProfile','-ExecutionPolicy','Bypass','-File',(Join-Path $PSScriptRoot 'build-toast.ps1'))
+    & (Join-Path $PSScriptRoot 'build-toast.ps1')
     Run $runtime @((Join-Path $PSScriptRoot 'check-watchdog-runtime.cjs'), $watchdog)
 } finally { Pop-Location }

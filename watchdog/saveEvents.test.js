@@ -51,6 +51,21 @@ test('coalesced directory event reconciles changed sibling saves', async t => {
   assert.equal(new Set(processed).size, 3);
 });
 
+test('first save survives creation of the emulator root after watchdog startup', { timeout: 8000 }, async t => {
+  const root = path.join(await temp(t), 'new-emulator-root');
+  const received = new Set();
+  const errors = [];
+  const listener = watchSaves(require('node-watch'), root, { recursive: true, file: ['achievements.json'] }, 100,
+    async file => received.add(path.resolve(file)), e => errors.push(String(e)));
+  t.after(() => listener.close());
+  const game = path.join(root, '101');
+  const save = path.join(game, 'achievements.json');
+  await fs.mkdir(game, { recursive: true });
+  await fs.writeFile(save, '{}');
+  for (let i = 0; i < 50 && !received.has(save); i++) await new Promise(resolve => setTimeout(resolve, 100));
+  assert.ok(received.has(save), errors.join('\n') || 'First save was never reconciled');
+});
+
 test('partially written JSON recovers on retry without another watcher callback', async t => {
   const file = path.join(await temp(t), 'achievements.json');
   await fs.writeFile(file, '{');

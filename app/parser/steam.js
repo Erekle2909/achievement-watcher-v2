@@ -256,6 +256,11 @@ module.exports.getGameData = async (cfg) => {
   } catch (err) {
     if (err.code) debug.log(`Could not load Steam data: ${err.code} - ${err.message}`);
     else debug.log(`Could not load Steam data: ${err}`);
+    // Older manual imports seeded English only. Keep the game visible offline
+    // while allowing a future online scan to fetch the requested translation.
+    if (cfg.lang !== 'english') {
+      try { return this.getCachedData({ ...cfg, lang: 'english' }); } catch {}
+    }
   }
 };
 

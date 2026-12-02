@@ -83,3 +83,42 @@ test('process exit between DLL replacements recovers from the persisted journal 
   assert.equal(state.pending,undefined);
   assert.equal(state.history.at(-1).action,'rollback');
 });
+
+test('concurrent requests retain every game history and can undo every swap', async t => {
+  const f = await fixture(t);
+  const cfg = path.join(f.root,'profile','Achievement Watcher','cfg');
+  await fs.mkdir(cfg,{recursive:true});
+  const ids = Array.from({length:12}, (_, i) => String(100 + i));
+  const registry = {};
+  for (const id of ids) {
+    const dir = path.join(f.root,id);
+    await fs.mkdir(dir);
+    await fs.writeFile(path.join(dir,api),'original-'+id);
+    registry[id] = {name:id, installFolder:dir, history:[]};
+  }
+  const registryFile = path.join(cfg,'game-registry.json');
+  await fs.writeFile(registryFile,JSON.stringify(registry));
+  await fs.writeFile(path.join(f.root,'dll-bank.seed.json'),JSON.stringify({active:'test',dlls:[{...f.target,id:'test',bundled:true,bundle_dir:'bank'}]}));
+  const managerFile = require.resolve('../index');
+  const child = `
+    const cp = require('child_process');
+    cp.execFile[require('util').promisify.custom] = async () => ({stdout:''});
+    const manager = require(process.argv[1]);
+    (async () => {
+      const ids = process.argv.slice(2);
+      for (const operation of [manager.swapGame, manager.revertGame]) {
+        const all = await Promise.all(ids.map(id => operation(id)));
+        require('assert/strict').ok(all.every(r => r.ok));
+      }
+    })().catch(err => {console.error(err);process.exitCode=1});
+  `;
+  const run = spawnSync(process.execPath,['-e',child,managerFile,...ids],{encoding:'utf8',timeout:30000,windowsHide:true,
+    env:{...process.env,APPDATA:path.join(f.root,'profile'),AW_DLL_BANK_DIR:f.root}});
+  assert.equal(run.status,0,run.stderr);
+  const saved = JSON.parse(await fs.readFile(registryFile,'utf8'));
+  for (const id of ids) {
+    assert.deepEqual(saved[id].history.map(entry => [entry.action,entry.success]),[['swap',true],['revert',true]]);
+    assert.equal(await fs.readFile(path.join(registry[id].installFolder,api),'utf8'),'original-'+id);
+    await assert.rejects(fs.access(path.join(registry[id].installFolder,client)),{code:'ENOENT'});
+  }
+});

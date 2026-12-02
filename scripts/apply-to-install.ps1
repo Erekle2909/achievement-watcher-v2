@@ -26,11 +26,9 @@ if (-not (Test-Path $InstallPath)) { throw "Install not found: $InstallPath  (in
 Info "target install: $InstallPath"
 
 # 1. stop a running instance so files aren't locked
-Get-Process 'Achievement Watcher' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-Get-CimInstance Win32_Process -Filter "Name='node.exe'" -ErrorAction SilentlyContinue |
-  Where-Object { $_.CommandLine -like '*Achievement Watcher*watchdog*' } |
-  ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
-Start-Sleep -Milliseconds 800
+$stopScript = Join-Path (Split-Path -Parent $PSScriptRoot) 'app\build\close-installed-app.ps1'
+& powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $stopScript -InstallRoot $InstallPath
+if ($LASTEXITCODE) { throw 'Could not close the selected installation.' }
 
 # 2. make sure Electron loads from an unpacked resources/app (fresh installs ship app.asar)
 $resources = Join-Path $InstallPath 'resources'

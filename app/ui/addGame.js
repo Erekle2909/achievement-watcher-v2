@@ -42,11 +42,11 @@
     }
     if (res.ok) {
       if (res.alreadyPresent) {
-        toast(`"${res.name}" is already in your library`, 'info');
+        toast(`Updated achievement data for "${res.name}". Refreshing…`, 'info');
       } else {
         toast(`Added "${res.name}" — ${res.achievementCount} achievements. Refreshing…`, 'ok');
-        setTimeout(() => window.location.reload(), 1300);
       }
+      setTimeout(() => window.location.reload(), 1300);
     } else if (res.needAppid) {
       promptAppid(folder, res.name);
     } else if (res.noAchievements) {
