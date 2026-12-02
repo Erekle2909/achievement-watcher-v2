@@ -10,6 +10,13 @@ const { swap, revert } = require('../swap');
 
 const api = 'steam_api64.dll', client = 'steamclient64.dll', sidecar = 'codex.ini';
 const digest = data => createHash('sha256').update(data).digest('hex');
+// Inject the Windows process/version queries in the isolated child. Node's
+// original execFile has a read-only promisify.custom property.
+const stubOs = `
+  const cp = require('node:child_process');
+  cp.execFile = () => { throw Error('Unexpected unmocked system query'); };
+  cp.execFile[require('node:util').promisify.custom] = async () => ({ stdout: '' });
+`;
 async function fixture(t, withClient = true) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'aw-recovery-'));
   t.after(() => fs.rm(root, {recursive:true, force:true}));
@@ -69,7 +76,6 @@ test('process exit between DLL replacements recovers from the persisted journal 
   const entry={...f.target,id:'test',bundled:true,bundle_dir:'bank'};
   await fs.writeFile(path.join(f.root,'dll-bank.seed.json'),JSON.stringify({active:'test',dlls:[entry]}));
   const managerFile=require.resolve('../index');
-  const stubOs = "const cp=require('node:child_process');cp.execFile[require('util').promisify.custom]=async()=>({stdout:''});";
   const crashScript = stubOs + "const fs=require('fs/promises'), path=require('path'), old=fs.rename; fs.rename=async(a,b)=>{await old(a,b);if(path.basename(a)==='.new-steam_api64.dll')process.exit(37)};require(process.argv[1]).swapGame('10').catch(()=>process.exit(90));";
   const env={...process.env,APPDATA:profile,AW_DLL_BANK_DIR:f.root};
   const run=script=>spawnSync(process.execPath,['-e',script,managerFile],{env,windowsHide:true,encoding:'utf8',timeout:15000});
@@ -100,9 +106,7 @@ test('concurrent requests retain every game history and can undo every swap', as
   await fs.writeFile(registryFile,JSON.stringify(registry));
   await fs.writeFile(path.join(f.root,'dll-bank.seed.json'),JSON.stringify({active:'test',dlls:[{...f.target,id:'test',bundled:true,bundle_dir:'bank'}]}));
   const managerFile = require.resolve('../index');
-  const child = `
-    const cp = require('child_process');
-    cp.execFile[require('util').promisify.custom] = async () => ({stdout:''});
+  const child = stubOs + `
     const manager = require(process.argv[1]);
     (async () => {
       const ids = process.argv.slice(2);

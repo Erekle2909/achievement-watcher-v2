@@ -28,6 +28,7 @@
 !macroend
 
 !macro customUnInstall
+  ${IfNot} ${isUpdated}
   InitPluginsDir
   File /oname=$PLUGINSDIR\aw-remove-login.ps1 "${BUILD_RESOURCES_DIR}\close-installed-app.ps1"
   StrCpy $0 "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe"
@@ -39,5 +40,6 @@
   ${If} $0 != 0
     SetErrorLevel 1
     Abort "Could not remove the installed watchdog startup entry."
+  ${EndIf}
   ${EndIf}
 !macroend

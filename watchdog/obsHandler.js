@@ -22,8 +22,6 @@ const crash_file = path.join(obs_path, 'safe_mode');
 const crash_folder = path.join(obs_path, '.sentinel');
 const settings_file = path.join(obs_path, 'plugin_config/obs-websocket', 'config.json');
 let config;
-let latestReplay;
-let saveDir;
 let obsCheckInterval = null;
 let isEnabled = false;
 let isInstalled = false;
@@ -35,10 +33,6 @@ obs.on('ConnectionOpened', () => {
 
 obs.on('ConnectionClosed', () => {
   obs.connected = false;
-});
-
-obs.on('ReplayBufferSaved', async () => {
-  await moveLatestReplay();
 });
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -346,39 +340,42 @@ async function setRecordResolution() {
   }
 }
 
-// Save the replay buffer
-async function saveReplay() {
-  if (!isEnabled) return;
+async function saveAndMoveReplay(destination, overwrite = true) {
+  if (!isEnabled) throw new Error('OBS video souvenirs are disabled.');
+  if (!overwrite && fs.existsSync(destination)) return;
+  const { outputActive } = await obs.call('GetReplayBufferStatus');
+  if (!outputActive) await obs.call('StartReplayBuffer');
+  await sleep(2000);
+  let onSaved;
+  let timer;
+  const saved = new Promise((resolve, reject) => {
+    onSaved = event => resolve(event.savedReplayPath);
+    obs.once('ReplayBufferSaved', onSaved);
+    timer = setTimeout(() => reject(new Error('OBS did not finish saving the replay within 30 seconds.')), 30000);
+  });
+  let source;
   try {
-    const { outputActive } = await obs.call('GetReplayBufferStatus');
-    if (!outputActive) await obs.call('StartReplayBuffer');
-    await obs.call('SaveReplayBuffer');
-  } catch (e) {
-    debug.error(e);
+    [, source] = await Promise.all([obs.call('SaveReplayBuffer'), saved]);
+  } finally {
+    clearTimeout(timer);
+    obs.off('ReplayBufferSaved', onSaved);
   }
+  await fs.promises.mkdir(path.dirname(destination), { recursive: true });
+  try {
+    await fs.promises.rename(source, destination);
+  } catch (error) {
+    if (error.code !== 'EXDEV') throw error;
+    // A custom souvenir folder may reside on a different drive from the OBS buffer.
+    const temp = destination + '.' + crypto.randomUUID() + '.partial';
+    try {
+      await fs.promises.copyFile(source, temp, fs.constants.COPYFILE_EXCL);
+      await fs.promises.rename(temp, destination);
+      await fs.promises.unlink(source);
+    } finally {
+      await fs.promises.rm(temp, { force: true });
+    }
+  }
+  debug.log('Replay moved to ' + destination);
 }
 
-async function moveLatestReplay() {
-  if (!isEnabled) return;
-  const result = await obs.call('GetLastReplayBufferReplay');
-  latestReplay = result.savedReplayPath;
-  if (!fs.existsSync(latestReplay)) return console.log('❌ No replay file found');
-  fs.mkdirSync(path.dirname(saveDir), { recursive: true });
-  fs.renameSync(latestReplay, saveDir);
-  debug.log(`📁 Replay moved to: ${saveDir}`);
-}
-
-module.exports = {
-  enableObs,
-  startObs,
-  recordGame,
-  setRecordPath,
-  setRecordResolution,
-  saveAndMoveReplay: async function (dir) {
-    saveDir = dir; // read by the ReplayBufferSaved handler
-    await sleep(2000);
-    await saveReplay();
-    //await sleep(10000);
-    //await moveLatestReplay(dir);
-  },
-};
+module.exports = { enableObs, startObs, recordGame, setRecordPath, setRecordResolution, saveAndMoveReplay };

@@ -104,3 +104,48 @@ jobs:
           name: windows-installer-smoke-from-${{ matrix.previous }}
           path: artifacts/installer-smoke/
           if-no-files-found: warn
+  product-media:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      AW_MEDIA_SMOKE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-x64-candidate
+          path: candidate-artifact
+      - name: Install the verified candidate on a fresh Windows runner
+        id: install
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        shell: powershell
+        run: ./scripts/smoke-product-media.ps1 install
+      - name: Verify native delivery in Windows notification history
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        shell: powershell
+        run: ./scripts/smoke-product-media.ps1 toast
+      - name: Verify installed overlay shows and closes a fixture unlock
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        shell: powershell
+        run: ./scripts/smoke-product-media.ps1 overlay
+      - name: Capture and decode an opt-in x264 video souvenir
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        shell: powershell
+        run: ./scripts/smoke-product-media.ps1 video
+      - name: Upload product media verification
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-product-media
+          path: artifacts/product-media/
+          if-no-files-found: warn

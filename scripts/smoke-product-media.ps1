@@ -1,0 +1,128 @@
+[CmdletBinding()]
+param([Parameter(Mandatory)][ValidateSet('install','toast','overlay','video')][string]$Mode)
+$ErrorActionPreference = 'Stop'
+if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_OS -ne 'Windows' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:AW_MEDIA_SMOKE -ne '1') {
+    throw 'Installed media acceptance requires an opted-in GitHub-hosted Windows runner.'
+}
+$evidence = Join-Path $env:GITHUB_WORKSPACE 'artifacts/product-media'
+$null = New-Item -ItemType Directory -Path $evidence -Force
+$root = Join-Path $env:RUNNER_TEMP 'AW-media-install'
+$userData = Join-Path $env:APPDATA 'Achievement Watcher'
+$mainExe = Join-Path $root 'Achievement Watcher.exe'
+$nodeExe = Join-Path $root 'node/node.exe'
+$helper = Join-Path $PSScriptRoot 'installer-smoke/product-media.cjs'
+function Wait-For([string]$Label, [scriptblock]$Probe, [int]$Seconds = 60) {
+    $deadline = [DateTime]::UtcNow.AddSeconds($Seconds)
+    do {
+        $value = & $Probe
+        if ($value) { return $value }
+        Start-Sleep -Milliseconds 350
+    } while ([DateTime]::UtcNow -lt $deadline)
+    throw "Timed out waiting for $Label."
+}
+function Save-Evidence([string]$File, $Result) {
+    [IO.File]::WriteAllText((Join-Path $evidence $File), (ConvertTo-Json -InputObject $Result -Depth 5))
+}
+try {
+    if ($Mode -eq 'install') {
+        $bundle = Join-Path $env:GITHUB_WORKSPACE 'candidate-artifact'
+        $package = Get-Item (Join-Path $bundle 'Achievement.Watcher.Setup.2.1.1.exe')
+        $expected = ((Get-Content (Join-Path $bundle 'SHA256SUMS.txt') -Raw).Trim() -split '\s+')[0]
+        $digest = (Get-FileHash $package.FullName -Algorithm SHA256).Hash
+        if ($digest -ne $expected) { throw 'The downloaded installer differs from the verified build.' }
+        $setup = Start-Process -FilePath $package.FullName -ArgumentList "/S /currentuser /D=$root" -WindowStyle Hidden -PassThru
+        if (!$setup.WaitForExit(180000) -or $setup.ExitCode -ne 0) { throw 'Candidate installation failed.' }
+        foreach ($file in @($mainExe,$nodeExe,(Join-Path $root 'watchdog/native/WindowsToast.exe'))) {
+            if (!(Test-Path -LiteralPath $file -PathType Leaf)) { throw "Installed payload missing $file." }
+        }
+        Save-Evidence 'installer.json' @{ sha256=$digest; version=(Get-Item $mainExe).VersionInfo.ProductVersion }
+        return
+    }
+    if ($Mode -eq 'toast') {
+        & $nodeExe $helper toast $root $evidence
+        if ($LASTEXITCODE) { throw 'The installed WinRT sender failed.' }
+        $request = Get-Content (Join-Path $evidence 'toast-request.json') -Raw | ConvertFrom-Json
+        $null = [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType=WindowsRuntime]
+        $receipt = Wait-For 'the exact achievement in Windows notification history' {
+            foreach ($entry in [Windows.UI.Notifications.ToastNotificationManager]::History.GetHistory($request.appID)) {
+                if ($entry.Tag -eq $request.tag -and $entry.Group -eq $request.tag -and $entry.Content.GetXml().Contains($request.title)) {
+                    return @{ appID=$request.appID; title=$request.title; tag=$entry.Tag; group=$entry.Group }
+                }
+            }
+        } 30
+        Save-Evidence 'windows-toast-history.json' $receipt
+        return
+    }
+    if ($Mode -eq 'overlay') {
+        Add-Type -AssemblyName UIAutomationClient
+        Add-Type -AssemblyName UIAutomationTypes
+        Add-Type -AssemblyName System.Drawing
+        $id = '991876542'
+        $title = 'Hosted overlay ' + ([guid]::NewGuid().ToString('N').Substring(0,8))
+        $save = Join-Path $env:PROGRAMDATA "Steam/$id/stats"
+        $schema = Join-Path $userData 'steam_cache/schema/english'
+        $icon = Join-Path $userData "steam_cache/icon/$id"
+        $null = New-Item -ItemType Directory -Path $save,$schema,$icon -Force
+        $bitmap = [Drawing.Bitmap]::new(16,16)
+        try { $bitmap.Save((Join-Path $icon 'fixture.png'), [Drawing.Imaging.ImageFormat]::Png) } finally { $bitmap.Dispose() }
+        $fixture = @{ appid=$id; name='Hosted overlay fixture'; source='steam'; achievement=@{total=1;list=@(
+            @{name='FIRST'; displayName=$title; description='Acceptance fixture'; icon='fixture.png'; icongray='fixture.png'})} }
+        [IO.File]::WriteAllText((Join-Path $schema "$id.db"),(ConvertTo-Json $fixture -Depth 6))
+        $stamp = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+        [IO.File]::WriteAllText((Join-Path $save 'achievements.ini'), "[FIRST]`nAchieved=1`nUnlockTime=$stamp`n")
+        $main = Start-Process -FilePath $mainExe -ArgumentList '--force-renderer-accessibility' -WorkingDirectory $root -PassThru
+        $null = Wait-For 'main app ready to accept overlay requests' {
+            Get-Process -Name 'Achievement Watcher' -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $mainExe -and $_.MainWindowHandle -ne 0 -and $_.Responding }
+        }
+        $open = '--wintype=overlay',"--appid=$id",'--description=open'
+        $null = Start-Process -FilePath $mainExe -ArgumentList $open -WorkingDirectory $root -PassThru
+        $windowProp = [Windows.Automation.AutomationElement]::NameProperty
+        $window = [Windows.Automation.PropertyCondition]::new($windowProp,'Achievements Overlay')
+        $label = [Windows.Automation.PropertyCondition]::new($windowProp,$title)
+        $status = [Windows.Automation.PropertyCondition]::new($windowProp,'Unlocked')
+        $desktop = [Windows.Automation.AutomationElement]::RootElement
+        $rect = Wait-For 'an on-screen overlay row with the expected achievement and unlocked status' {
+            foreach ($view in $desktop.FindAll([Windows.Automation.TreeScope]::Children,$window)) {
+                try {
+                    if ((Get-Process -Id $view.Current.ProcessId).Path -ne $mainExe -or $view.Current.IsOffscreen) { continue }
+                    $text = $view.FindFirst([Windows.Automation.TreeScope]::Descendants,$label)
+                    $unlocked = $view.FindFirst([Windows.Automation.TreeScope]::Descendants,$status)
+                    if ($text -and $unlocked -and !$text.Current.IsOffscreen -and $text.Current.BoundingRectangle.Width -gt 0) { return $view.Current.BoundingRectangle }
+                } catch [Windows.Automation.ElementNotAvailableException] {}
+            }
+        }
+        $image = [Drawing.Bitmap]::new([int]$rect.Width,[int]$rect.Height)
+        $graphics = [Drawing.Graphics]::FromImage($image)
+        try {
+            $graphics.CopyFromScreen([int]$rect.Left,[int]$rect.Top,0,0,$image.Size)
+            $image.Save((Join-Path $evidence 'overlay.png'),[Drawing.Imaging.ImageFormat]::Png)
+        } finally { $graphics.Dispose(); $image.Dispose() }
+        $null = Start-Process -FilePath $mainExe -ArgumentList '--wintype=overlay','--appid=0','--description=close' -WorkingDirectory $root -PassThru
+        $null = Wait-For 'overlay to close' { $desktop.FindAll([Windows.Automation.TreeScope]::Children,$window).Count -eq 0 }
+        Save-Evidence 'overlay.json' @{ title=$title; unlocked=$true; closed=$true; width=$rect.Width; height=$rect.Height }
+        return
+    }
+    if ($Mode -eq 'video') {
+        $patternScript = Join-Path $PSScriptRoot 'installer-smoke/media-pattern.ps1'
+        $pattern = Start-Process -FilePath powershell.exe -ArgumentList "-STA -NoProfile -File `"$patternScript`"" -WindowStyle Hidden -PassThru
+        try {
+            & $nodeExe $helper video $root $evidence
+            if ($LASTEXITCODE) { throw 'Product-owned OBS souvenir verification failed.' }
+        } finally {
+            if (!$pattern.HasExited) { $pattern.Kill() }
+            $pattern.Dispose()
+        }
+    }
+} catch {
+    Save-Evidence "$Mode-error.json" @{ error=$_.Exception.Message; location=$_.InvocationInfo.PositionMessage }
+    throw
+} finally {
+    $appLog = Join-Path $userData 'logs/notification.log'
+    if (Test-Path $appLog) { Get-Content $appLog -Tail 120 | Set-Content (Join-Path $evidence "$Mode-notification.log") }
+    $obsLogs = Join-Path $userData 'obs/config/obs-studio/logs'
+    if (Test-Path $obsLogs) {
+        Get-ChildItem $obsLogs -Filter '*.txt' | ForEach-Object {
+            Get-Content $_.FullName | Where-Object { $_ -match 'fail|error|adapter|monitor|encoder|device|x264' -and $_ -notmatch 'password|secret|token' }
+        } | Set-Content (Join-Path $evidence "$Mode-obs.log")
+    }
+}

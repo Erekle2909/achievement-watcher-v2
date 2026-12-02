@@ -72,7 +72,7 @@ const optionSchema = {
     overwrite_image: { default: false },
   },
   souvenir_video: {
-    video: { default: '0', allowed: ['0', '1', '2'] },
+    video: { default: '0', allowed: ['0', '1', '2', '3'] },
     codec: { default: '0', allowed: ['0', '1'] },
     colorDepth10bits: { default: false },
     custom_dir: { default: '' },

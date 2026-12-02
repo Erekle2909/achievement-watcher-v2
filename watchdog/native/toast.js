@@ -35,7 +35,7 @@ function makeRequest(option) {
     (option.audio ? ' src="' + xml(option.audio) + '"' : '') + '/></toast>');
   // Windows versions before build 15063 limit a toast tag to 16 characters.
   const tag = option.uniqueID ? createHash('sha256').update(String(option.uniqueID)).digest('hex').slice(0, 16) : '';
-  return { appID: option.appID || 'Microsoft.WindowsStore_8wekyb3d8bbwe!App', xml: elements.join(''), tag };
+  return { appID: option.appID || 'io.github.xan105.achievement.watcher', xml: elements.join(''), tag };
 }
 
 function toast(option, { validate = false } = {}) {

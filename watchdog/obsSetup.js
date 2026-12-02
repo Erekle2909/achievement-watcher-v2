@@ -11,7 +11,7 @@ const NAME = 'AW';
 const DISPLAY = 'AW display capture';
 const GAME = 'AW game capture';
 
-// OBS simple-output encoder ids, by the app's video option (1 NVIDIA, 2 AMD)
+// OBS simple-output encoder ids, by the app's video option (1 NVIDIA, 2 AMD, 3 software x264)
 // and codec option (0 H.264, 1 HEVC).
 function encoderFor(video, codec) {
   const hevc = String(codec) === '1';
@@ -25,7 +25,7 @@ function profileParameters(opts = {}) {
     ['Output', 'Mode', 'Simple'],
     ['SimpleOutput', 'RecRB', 'true'],
     ['SimpleOutput', 'RecRBTime', String(opts.duration || 20)],
-    ['SimpleOutput', 'RecFormat2', 'mp4'],
+    ['SimpleOutput', 'RecFormat2', 'mkv'],
     ['SimpleOutput', 'RecQuality', 'Small'],
     ['SimpleOutput', 'RecEncoder', encoderFor(opts.video, opts.codec)],
     ['Video', 'FPSCommon', String(opts.framerate || 60)],

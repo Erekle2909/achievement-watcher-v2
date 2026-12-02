@@ -12,7 +12,7 @@ process.on('unhandledRejection', (reason, promise) => {
 
 const debug = require('./util/log.js');
 const instance = new (require('single-instance'))('Achievement Watchdog');
-const os = require('os');
+
 const { spawn } = require('child_process');
 const path = require('path');
 const getStartApps = require('get-startapps');
@@ -108,7 +108,7 @@ var app = {
   watcher: [],
   luma_keys: [],
   saveQueue: new SaveQueue(),
-  toastID: 'Microsoft.XboxApp_8wekyb3d8bbwe!Microsoft.XboxApp',
+  toastID: 'io.github.xan105.achievement.watcher',
   start: async function (restarting = false) {
     try {
       let self = this;
@@ -153,23 +153,9 @@ var app = {
       if (isWinRTAvailable() === true && self.options.notification_transport.winRT === true) debug.log('[Toast] will use WinRT');
       else if (self.options.notification_transport.toast) debug.warn('[Toast] will use PowerShell');
 
-      getStartApps
-        .has({ id: 'GamingOverlay' })
-        .then((hasXboxOverlay) => {
-          let win_ver = os.release().split('.');
-
-          if (self.options.notification_advanced.appID && self.options.notification_advanced.appID !== '') {
-            self.toastID = self.options.notification_advanced.appID;
-          } else if (win_ver[0] == '6' && (win_ver[1] == '3' || win_ver[1] == '2')) {
-            self.toastID = 'microsoft.XboxLIVEGames_8wekyb3d8bbwe!Microsoft.XboxLIVEGames';
-          } else if (hasXboxOverlay === true) {
-            self.toastID = 'Microsoft.XboxGamingOverlay_8wekyb3d8bbwe!App';
-          }
-          if (self.options.notification_transport.toast) debug.log(`[Toast] will use appid: "${self.toastID}"`);
-        })
-        .then(() => {
-          return getStartApps.isValidAUMID(self.toastID);
-        })
+      self.toastID = self.options.notification_advanced.appID || 'io.github.xan105.achievement.watcher';
+      if (self.options.notification_transport.toast) debug.log('[Toast] will use appid: "' + self.toastID + '"');
+      getStartApps.isValidAUMID(self.toastID)
         .then((res) => {
           if (!res) {
             if (self.options.notification_transport.toast) debug.warn('[Toast] which is not a valid AUMID !');

@@ -9,7 +9,7 @@ Achievement Watcher displays achievements saved by PC games and shows notificati
 3. Open Achievement Watcher, select the folders containing your achievement saves in **Settings**, then use **Settings → Debug** to send a test notification. The watchdog must be running for live unlock notifications.
 4. Use **Add Game** to select the game installation folder. Steam metadata can be retrieved without a Steam Web API key. Existing keys remain supported. Network access is needed to fetch missing metadata and artwork.
 
-**Video souvenirs** use a dedicated portable OBS installation. Enabling the feature prompts for the OBS download. Screenshots work independently. **Smart Goldberg** can modify supported game DLLs when you select that operation. Keep the generated backup until you have verified the game and any planned revert. **Archive** hides a game. The separate delete action removes selected saved data.
+**Video souvenirs** use a dedicated portable OBS installation. Enabling the feature prompts for the OBS download. Choose **Software (x264 / H.264)** for CPU encoding or select NVIDIA/AMD for a supported hardware encoder. Screenshots work independently. **Smart Goldberg** can modify supported game DLLs when you select that operation. Keep the generated backup until you have verified the game and any planned revert. **Archive** hides a game. The separate delete action removes selected saved data.
 
 User settings, cache and configured resources live under `%APPDATA%\Achievement Watcher`. Uninstall from **Windows Settings → Apps**. The verification workflow exercises clean install, upgrade and uninstall on a disposable Windows runner.
 

@@ -42,7 +42,7 @@ module.exports = async (message, option = {}) => {
       prefetch: option.prefetch != null ? option.prefetch : true,
       souvenir: {
         screenshot: option.souvenir.screenshot || false,
-        video: Number(option.souvenir.video) >= 0 && Number(option.souvenir.video) <= 2 ? option.souvenir.video : 0,
+        video: Number(option.souvenir.video) >= 0 && Number(option.souvenir.video) <= 3 ? option.souvenir.video : 0,
         screenshot_options: option.souvenir.screenshot_options || {},
         video_options: option.souvenir.video_options || {},
       },
@@ -195,10 +195,11 @@ module.exports = async (message, option = {}) => {
           videoIsRecording = true;
           debug.log(`"${filePath}"`);
           await setRecordPath(options.souvenir.video_options.custom_dir || userShellFolder['myvideo']);
-          saveAndMoveReplay(filePath).then(() => {
-            videoIsRecording = false;
-          });
+          await saveAndMoveReplay(filePath, options.souvenir.video_options.overwrite_video);
+          videoIsRecording = false;
         } catch (er) {
+          // The optional legacy FFmpeg fallback supports hardware encoders only.
+          if (String(options.souvenir.video) === '3') throw er;
           debug.error(er);
           const filePath = path.join(
             options.souvenir.video_options.custom_dir || userShellFolder['myvideo'],

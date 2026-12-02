@@ -2,6 +2,8 @@
 
 ## [2.1.1] — Unreleased candidate
 
+- Video souvenir settings offer opt-in software H.264 encoding (x264) for systems without supported NVIDIA or AMD hardware.
+
 - Windows install, upgrade and uninstall now identify Achievement Watcher processes by the selected installation path. An unrelated Node process or OBS session can keep running.
 - Updated the watchdog to Node 24 LTS. Native Windows toast notifications and the PowerShell transport preserve Unicode text, images, progress and activation. The overlay hotkey uses Windows’ RegisterHotKey API.
 - Improved handling of repeated save-file changes and recovery from interrupted DLL operations. The installer retains both verified Goldberg builds and identifies the exact upstream releases.

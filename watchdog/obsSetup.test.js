@@ -66,6 +66,7 @@ test('profile parameters turn the replay buffer on with the chosen length', () =
   const p = Object.fromEntries(profileParameters({ video: '1', duration: 15, framerate: 30 }).map(([c, n, v]) => [`${c}.${n}`, v]));
   assert.strictEqual(p['SimpleOutput.RecRB'], 'true');
   assert.strictEqual(p['SimpleOutput.RecRBTime'], '15');
+  assert.strictEqual(p['SimpleOutput.RecFormat2'], 'mkv');
   assert.strictEqual(p['SimpleOutput.RecEncoder'], 'nvenc');
   assert.strictEqual(p['Video.FPSCommon'], '30');
   assert.strictEqual(p['Output.Mode'], 'Simple');
