@@ -11,5 +11,10 @@ if ($Validate) { exit 0 }
 $toast = [Windows.UI.Notifications.ToastNotification]::new($document)
 if ($payload.tag) { $toast.Tag = $payload.tag; $toast.Group = $payload.tag }
 $notifier = [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($payload.appID)
-if ($notifier.Setting -ne 'Enabled') { throw "Windows notifications: $($notifier.Setting)" }
+try {
+    $setting = $notifier.Setting
+    if ($null -ne $setting -and $setting -ne 'Enabled') { throw "Windows notifications: $setting" }
+} catch {
+    if ($_.Exception.GetBaseException().HResult -ne -2147023728) { throw }
+}
 $notifier.Show($toast)

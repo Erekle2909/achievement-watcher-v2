@@ -64,8 +64,11 @@ async function video() {
       notify: false, transport: { toast: false, chromium: false }, toast: {}, rumble: false,
       souvenir: { video: '3', video_options: { ...options, custom_dir: evidence } },
     };
-    await installed('./notification/toaster.js')(message, optionsForUnlock);
-    const file = path.join(evidence, message.gameDisplayName, message.achievementDisplayName + '.mkv');
+    const { watchEarnedGame } = require('./earned-game.cjs');
+    const earned = await watchEarnedGame({ root, evidence, gameDir: path.join(process.env.GITHUB_WORKSPACE, 'licensed-game') });
+    await installed('./notification/toaster.js')(earned, optionsForUnlock);
+    const sanitize = installed('@xan105/fs').win32.sanitizeFileName;
+    const file = path.join(evidence, sanitize(earned.gameDisplayName), sanitize(earned.achievementDisplayName) + '.mkv');
     for (let i = 0; i < 100 && !fs.existsSync(file); i++) await delay(300);
     assert(fs.existsSync(file), 'The achievement souvenir was never saved at the user-selected path.');
 

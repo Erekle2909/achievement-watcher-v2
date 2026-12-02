@@ -1359,14 +1359,15 @@ async function createMainWindow(show = true) {
       mainWindow.once('closed', () => clearInterval(pollStatus));
     });
 
-    MainWin.on('close', (event) => {
+    mainWindow.on('close', (event) => {
       if (configJS.general.closeToTray && !app.isQuitting) {
         event.preventDefault();
-        MainWin.hide();
-        return;
+        mainWindow.hide();
       }
-      MainWin = null;
-      if (shouldQuitApp()) app.quit();
+    });
+    mainWindow.once('closed', () => {
+      if (MainWin === mainWindow) MainWin = null;
+      if (!configJS.general.closeToTray && !app.isQuitting) app.quit();
     });
   } catch (e) {
     debug.log(`Error creating main window: ${e}`);

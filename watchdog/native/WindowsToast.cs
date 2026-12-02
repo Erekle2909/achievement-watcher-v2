@@ -25,7 +25,14 @@ internal class WindowsToast {
             stage = "creating notifier for " + request.appID;
             var notifier = ToastNotificationManager.CreateToastNotifier(request.appID);
             stage = "reading Windows notification settings for " + request.appID;
-            if (notifier.Setting != NotificationSetting.Enabled) throw new InvalidOperationException("Windows notifications: " + notifier.Setting);
+            try {
+                var setting = notifier.Setting;
+                if (setting != NotificationSetting.Enabled) throw new InvalidOperationException("Windows notifications: " + setting);
+            } catch (Exception e) {
+                if (e.HResult != unchecked((int)0x80070490)) throw;
+                // Windows can report ELEMENT_NOT_FOUND for a newly registered desktop sender.
+                // Show remains authoritative and still enforces the user's notification settings.
+            }
             stage = "showing toast for " + request.appID;
             notifier.Show(notification);
             return 0;

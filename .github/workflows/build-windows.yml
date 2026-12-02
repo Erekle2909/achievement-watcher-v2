@@ -129,14 +129,22 @@ jobs:
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
         shell: powershell
-        run: ./scripts/smoke-product-media.ps1 toast
+        run: ./scripts/installer-smoke/interactive-toast.ps1
       - name: Verify installed overlay shows and closes a fixture unlock
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
         shell: powershell
         run: ./scripts/smoke-product-media.ps1 overlay
-      - name: Capture and decode an opt-in x264 video souvenir
+      - name: Check out the licensed game fixture
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        uses: actions/checkout@v4
+        with:
+          repository: IvarK/AntimatterDimensions
+          ref: 6872931adbbfd33118a96a12d4d6d25ecd730013
+          path: licensed-game
+          persist-credentials: false
+      - name: Capture and decode an earned achievement with opt-in x264 recording
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
@@ -147,5 +155,32 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: windows-product-media
+          path: artifacts/product-media/
+          if-no-files-found: warn
+  windows11-toast:
+    needs: build
+    runs-on: windows-11-arm
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-x64-candidate
+          path: candidate-artifact
+      - name: Verify the x64 installer and native toast on Windows 11 Arm
+        shell: powershell
+        env:
+          AW_MEDIA_SMOKE: '1'
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: |
+          ./scripts/smoke-product-media.ps1 install
+          ./scripts/installer-smoke/interactive-toast.ps1
+      - name: Upload Windows 11 notification receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows11-arm-x64-toast
           path: artifacts/product-media/
           if-no-files-found: warn

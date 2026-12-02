@@ -11,6 +11,14 @@ if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_OS -ne 'Windows' -or
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
 Add-Type -AssemblyName System.Drawing
+Add-Type @'
+using System;
+using System.Runtime.InteropServices;
+public static class InstallerSmokeWindow {
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern bool PostMessageW(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam);
+}
+'@
 
 $artifact = (Resolve-Path -LiteralPath $Installer).Path
 $candidateVersion = [regex]::Match([IO.Path]::GetFileName($artifact), '^Achievement\.Watcher\.Setup\.(\d+\.\d+\.\d+)\.exe$').Groups[1].Value
@@ -92,6 +100,19 @@ function Installed-Process([string]$executable) {
     $name = [IO.Path]::GetFileNameWithoutExtension($executable)
     Get-Process -Name $name -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $executable }
 }
+function Get-CandidateWindows([string]$Executable) {
+    $pids = @(Installed-Process $Executable | ForEach-Object Id)
+    foreach ($pidValue in $pids) {
+        $byPid = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ProcessIdProperty, [int]$pidValue)
+        $windows = [Windows.Automation.AutomationElement]::RootElement.FindAll([Windows.Automation.TreeScope]::Children, $byPid)
+        foreach ($window in $windows) {
+            try {
+                $properties = $window.Current
+                [pscustomobject]@{ title=$properties.Name; pid=$pidValue; handle=$properties.NativeWindowHandle; offscreen=$properties.IsOffscreen }
+            } catch [Windows.Automation.ElementNotAvailableException] { }
+        }
+    }
+}
 function Check-Startup([string]$Phase, [string]$Root, [string]$Expected = 'inspect') {
     $runKey = Get-Item 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue
     $launcher = Join-Path $Root 'nw/nw.exe'
@@ -128,10 +149,10 @@ function Launch-And-Check([string]$Phase, [string]$GameId) {
         achievement = @{ total = 1; list = @(@{name = 'FIRST'; displayName = $title; description = 'A synthetic acceptance fixture'; icon='fixture.png'; icongray='fixture.png' }) } }
     [IO.File]::WriteAllText((Join-Path $schemaDir "$GameId.db"), (ConvertTo-Json $schema -Depth 6))
     $main = Start-Process -FilePath $mainExe -WorkingDirectory $installedRoot -ArgumentList '--force-renderer-accessibility' -PassThru
-    $window = Wait-Until "$Phase Electron window" {
-        Installed-Process $mainExe | Where-Object { $_.MainWindowHandle -ne 0 -and $_.Responding } | Select-Object -First 1
+    $window = Wait-Until "$Phase Electron library window" {
+        Get-CandidateWindows $mainExe | Where-Object { $_.title -eq 'Achievement Watcher' -and $_.handle -ne 0 -and -not $_.offscreen } | Select-Object -First 1
     }
-    Record "$Phase UI" @{ title = $window.MainWindowTitle; pid = $window.Id; handle = $window.MainWindowHandle.ToInt64() }
+    Record "$Phase UI" $window
     # The main window is exposed after both Electron ready-to-show and the renderer's components-loaded event.
     # Use the packaged daemon's standalone entry point when no daemon was started by the UI.
     if (-not (Installed-Process $nodeExe)) {
@@ -139,8 +160,13 @@ function Launch-And-Check([string]$Phase, [string]$GameId) {
     }
     $null = Wait-Until "$Phase watchdog startup" {
         if ($daemon -and $daemon.HasExited) { throw "Installed watchdog exited with $($daemon.ExitCode) during $Phase startup." }
-        (Installed-Process $nodeExe) -and (Test-Path -LiteralPath $awLog) -and
-            (Select-String -Path $awLog -Pattern 'Waiting for achievements' -Quiet)
+        if ((Installed-Process $nodeExe) -and (Test-Path -LiteralPath $awLog)) {
+            # On a clean first launch the daemon reads defaults before this fixture writes options.ini.
+            # Require the ready entry from the configuration that will handle this save.
+            $fixtureConfigLine = Select-String -LiteralPath $awLog -SimpleMatch $marker | Select-Object -Last 1
+            $readyLine = Select-String -LiteralPath $awLog -SimpleMatch 'Waiting for achievements' | Select-Object -Last 1
+            $fixtureConfigLine -and $readyLine -and $readyLine.LineNumber -gt $fixtureConfigLine.LineNumber
+        }
     }
     $timestamp = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
     [IO.File]::WriteAllText((Join-Path $saveDir 'achievements.ini'), "[FIRST]`nAchieved=1`nUnlockTime=$timestamp`n")
@@ -175,6 +201,7 @@ function Launch-And-Check([string]$Phase, [string]$GameId) {
     } 35
     Copy-Item -LiteralPath $cache -Destination (Join-Path $evidence "$Phase-achievement.json")
     Record "$Phase tracked unlock" $GameId
+    return $window
 }
 
 try {
@@ -247,11 +274,19 @@ obsConsent=false
     }
     Record 'Upgrade preserved settings and path' $installedRoot
     Check-Coexistence 'after upgrade'
-    Launch-And-Check 'upgrade' '919901'
+    $library = Launch-And-Check 'upgrade' '919901'
     Check-Startup 'upgraded profile opted out' $installedRoot 'disabled'
-    $candidateWindow = Installed-Process (Join-Path $installedRoot 'Achievement Watcher.exe') | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
-    if (-not $candidateWindow.CloseMainWindow()) { throw 'The installed application rejected a normal window close.' }
-    $null = Wait-Until 'normal application quit after upgrade' { -not (Installed-Process (Join-Path $installedRoot 'Achievement Watcher.exe')) }
+    $mainExe = Join-Path $installedRoot 'Achievement Watcher.exe'
+    $openWindows = @(Get-CandidateWindows $mainExe)
+    Record 'Windows before normal library close' $openWindows
+    if (-not ($openWindows | Where-Object { $_.pid -eq $library.pid -and $_.handle -eq $library.handle -and $_.title -eq $library.title -and -not $_.offscreen })) {
+        throw 'Could not identify the original visible library window before the normal close.'
+    }
+    # A toast from this same Electron process is also visible. Close the library window verified before the unlock.
+    if (-not [InstallerSmokeWindow]::PostMessageW([IntPtr]$library.handle, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero)) {
+        throw 'Windows rejected the normal close message to the library window.'
+    }
+    $null = Wait-Until 'normal application quit after upgrade' { -not (Installed-Process $mainExe) }
     Check-Coexistence 'after normal application quit'
     $null = Start-Process -FilePath (Join-Path $installedRoot 'Achievement Watcher.exe') -WorkingDirectory $installedRoot -PassThru
     $null = Wait-Until 'application relaunched for a running uninstall' {
@@ -286,7 +321,7 @@ obsConsent=false
     Check-Startup 'clean profile default' $installedRoot 'enabled'
     $null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $cfg)
     [IO.File]::WriteAllText($cfg, $fixtureSettings.Replace('startAtLogin=false','startAtLogin=true'))
-    Launch-And-Check 'clean' '919902'
+    $null = Launch-And-Check 'clean' '919902'
     Check-Startup 'before uninstall with startup enabled' $installedRoot 'enabled'
     Run-Setup $candidate.uninstall
     $null = Wait-Until 'clean installation uninstalled' {
@@ -326,6 +361,11 @@ obsConsent=false
     Record 'Acceptance' 'passed'
 } catch {
     Record 'Acceptance failure' $_.Exception.Message
+    if ($installedRoot) {
+        $mainExe = Join-Path $installedRoot 'Achievement Watcher.exe'
+        Record 'Candidate processes at failure' @(Installed-Process $mainExe | Select-Object Id,ProcessName,MainWindowTitle,Responding)
+        Record 'Candidate windows at failure' @(Get-CandidateWindows $mainExe)
+    }
     throw
 } finally {
     if ($recordFixture -and (Test-Path -LiteralPath (Join-Path $recordFixture 'recording.events'))) {

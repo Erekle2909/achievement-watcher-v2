@@ -75,7 +75,15 @@ async function tryConnect() {
       if (!isEnabled) return;
       await switchProfileAndSceneCollection();
       const { outputActive } = await obs.call('GetReplayBufferStatus');
-      if (!outputActive) await obs.call('StartReplayBuffer');
+      if (!outputActive) {
+        await obs.call('StartReplayBuffer');
+        const deadline = Date.now() + 10000;
+        while (!(await obs.call('GetReplayBufferStatus')).outputActive) {
+          if (!isEnabled) return;
+          if (Date.now() >= deadline) throw new Error('OBS did not activate the replay buffer.');
+          await sleep(150);
+        }
+      }
 
       debug.log('Connected to OBS');
       return; // success! exit the function

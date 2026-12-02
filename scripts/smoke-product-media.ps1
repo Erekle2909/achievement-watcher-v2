@@ -80,7 +80,7 @@ try {
         Add-Type -AssemblyName System.Drawing
         $id = '991876542'
         $title = 'Hosted overlay ' + ([guid]::NewGuid().ToString('N').Substring(0,8))
-        $save = Join-Path $env:PROGRAMDATA "Steam/$id/stats"
+        $save = Join-Path $env:APPDATA "Goldberg SteamEmu Saves/$id"
         $schema = Join-Path $userData 'steam_cache/schema/english'
         $icon = Join-Path $userData "steam_cache/icon/$id"
         $null = New-Item -ItemType Directory -Path $save,$schema,$icon -Force
@@ -90,7 +90,7 @@ try {
             @{name='FIRST'; displayName=$title; description='Acceptance fixture'; icon='fixture.png'; icongray='fixture.png'})} }
         [IO.File]::WriteAllText((Join-Path $schema "$id.db"),(ConvertTo-Json $fixture -Depth 6))
         $stamp = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
-        [IO.File]::WriteAllText((Join-Path $save 'achievements.ini'), "[FIRST]`nAchieved=1`nUnlockTime=$stamp`n")
+        [IO.File]::WriteAllText((Join-Path $save 'achievements.json'), (ConvertTo-Json @{FIRST=@{earned=$true;earned_time=$stamp}}))
         $main = Start-Process -FilePath $mainExe -ArgumentList '--force-renderer-accessibility' -WorkingDirectory $root -PassThru
         $null = Wait-For 'main app ready to accept overlay requests' {
             Get-Process -Name 'Achievement Watcher' -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $mainExe -and $_.MainWindowHandle -ne 0 -and $_.Responding }
@@ -99,18 +99,20 @@ try {
         $null = Start-Process -FilePath $mainExe -ArgumentList $open -WorkingDirectory $root -PassThru
         $windowProp = [Windows.Automation.AutomationElement]::NameProperty
         $window = [Windows.Automation.PropertyCondition]::new($windowProp,'Achievements Overlay')
-        $titleCondition = [Windows.Automation.PropertyCondition]::new($windowProp,$title)
-        $status = [Windows.Automation.PropertyCondition]::new($windowProp,'Unlocked')
         $desktop = [Windows.Automation.AutomationElement]::RootElement
         $rect = Wait-For 'an on-screen overlay row with the expected achievement and unlocked status' {
-            foreach ($view in $desktop.FindAll([Windows.Automation.TreeScope]::Children,$window)) {
+            $windows = @()
+            foreach ($view in $desktop.FindAll([Windows.Automation.TreeScope]::Children, [Windows.Automation.Condition]::TrueCondition)) {
                 try {
-                    if ((Get-Process -Id $view.Current.ProcessId).Path -ne $mainExe -or $view.Current.IsOffscreen) { continue }
-                    $text = $view.FindFirst([Windows.Automation.TreeScope]::Descendants,$titleCondition)
-                    $unlocked = $view.FindFirst([Windows.Automation.TreeScope]::Descendants,$status)
-                    if ($text -and $unlocked -and !$text.Current.IsOffscreen -and $text.Current.BoundingRectangle.Width -gt 0) { return $view.Current.BoundingRectangle }
+                    if ((Get-Process -Id $view.Current.ProcessId -ErrorAction SilentlyContinue).Path -ne $mainExe -or $view.Current.IsOffscreen) { continue }
+                    $items = $view.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.Condition]::TrueCondition)
+                    $names = @($items | Where-Object { !$_.Current.IsOffscreen -and $_.Current.Name } | ForEach-Object { $_.Current.Name })
+                    $windows += @{ window=$view.Current.Name; names=@($names | Select-Object -First 65) }
+                    $isOverlay = $view.Current.Name -eq 'Achievements Overlay' -or $names -contains 'Achievements Overlay'
+                    if ($isOverlay -and ($names -like "*$title*") -and ($names -match '\bUnlocked\b')) { return $view.Current.BoundingRectangle }
                 } catch [Windows.Automation.ElementNotAvailableException] {}
             }
+            Save-Evidence 'overlay-accessibility.json' $windows
         }
         $image = [Drawing.Bitmap]::new([int]$rect.Width,[int]$rect.Height)
         $graphics = [Drawing.Graphics]::FromImage($image)
@@ -140,6 +142,12 @@ try {
 } finally {
     $appLog = Join-Path $userData 'logs/notification.log'
     if (Test-Path $appLog) { Get-Content $appLog -Tail 120 | Set-Content (Join-Path $evidence "$Mode-notification.log") }
+    if ($Mode -eq 'overlay') {
+        foreach ($name in @('parser.log','renderer.log')) {
+            $sourceLog = Join-Path $userData "logs/$name"
+            if (Test-Path $sourceLog) { Get-Content $sourceLog -Tail 100 | Set-Content (Join-Path $evidence "overlay-$name") }
+        }
+    }
     $obsLogs = Join-Path $userData 'obs/config/obs-studio/logs'
     if (Test-Path $obsLogs) {
         Get-ChildItem $obsLogs -Filter '*.txt' | ForEach-Object {
