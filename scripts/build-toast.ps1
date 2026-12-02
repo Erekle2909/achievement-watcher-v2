@@ -9,5 +9,5 @@ $metadata = Get-ChildItem -LiteralPath $sdk -Directory | Where-Object { $_.Name 
 if (!$metadata) { throw 'Windows SDK 10 metadata required.' }
 $csc = Join-Path $env:windir 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 $references = @($metadata, (Join-Path $framework 'Facades\System.Runtime.dll'))
-& $csc /nologo /target:exe /optimize+ /platform:x64 "/out:$nativeDir\WindowsToast.exe" @($references | ForEach-Object { "/reference:$_" }) "$nativeDir\WindowsToast.cs"
+& $csc /nologo /target:exe /optimize+ /platform:x64 "/out:$nativeDir\WindowsToast.exe" @($references | ForEach-Object { "/reference:$_" }) "$nativeDir\WindowsToast.cs" "$nativeDir\ToastShortcut.cs"
 if ($LASTEXITCODE -ne 0) { throw 'Could not compile Windows toast helper.' }

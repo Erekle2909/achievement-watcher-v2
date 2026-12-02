@@ -28,6 +28,13 @@
 !macroend
 
 !macro customInstall
+  ${If} ${FileExists} "$newStartMenuLink"
+    nsExec::ExecToLog '"$INSTDIR\watchdog\native\WindowsToast.exe" --register-shortcut "$newStartMenuLink"'
+    Pop $0
+    ${If} $0 != 0
+      DetailPrint "The Start menu shortcut could not be registered for notification history."
+    ${EndIf}
+  ${EndIf}
   WriteRegStr SHELL_CONTEXT "Software\Classes\AppUserModelId\${APP_ID}" "DisplayName" "${PRODUCT_NAME}"
   WriteRegStr SHELL_CONTEXT "Software\Classes\AppUserModelId\${APP_ID}" "IconUri" "$INSTDIR\watchdog\notification\icon\icon.ico"
   WriteRegDWORD SHELL_CONTEXT "Software\Classes\AppUserModelId\${APP_ID}" "ShowInSettings" 1

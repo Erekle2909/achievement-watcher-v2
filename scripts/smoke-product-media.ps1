@@ -48,13 +48,16 @@ try {
         $registry = Get-ItemProperty -LiteralPath "HKCU:\Software\Classes\AppUserModelId\$appID" -ErrorAction SilentlyContinue
         $services = @(Get-Service -Name 'Wpn*' -ErrorAction SilentlyContinue | Select-Object Name,@{n='state';e={$_.Status.ToString()}})
         $shortcutIDs = @()
+        $shortcutActivators = @()
         $startMenu = Join-Path $env:APPDATA 'Microsoft/Windows/Start Menu/Programs'
         $shell = New-Object -ComObject Shell.Application
         foreach ($shortcut in @(Get-ChildItem -LiteralPath $startMenu -Recurse -Filter '*Achievement Watcher*.lnk')) {
             $folder = $shell.NameSpace($shortcut.DirectoryName)
-            $shortcutIDs += $folder.ParseName($shortcut.Name).ExtendedProperty('System.AppUserModel.ID')
+            $item = $folder.ParseName($shortcut.Name)
+            $shortcutIDs += $item.ExtendedProperty('System.AppUserModel.ID')
+            $shortcutActivators += $item.ExtendedProperty('System.AppUserModel.ToastActivatorCLSID')
         }
-        Save-Evidence 'windows-notification-environment.json' @{ os=$windows; session=[Diagnostics.Process]::GetCurrentProcess().SessionId; registeredName=$registry.DisplayName; shortcutIDs=$shortcutIDs; notificationServices=$services }
+        Save-Evidence 'windows-notification-environment.json' @{ os=$windows; session=[Diagnostics.Process]::GetCurrentProcess().SessionId; registeredName=$registry.DisplayName; shortcutIDs=$shortcutIDs; shortcutActivators=$shortcutActivators; notificationServices=$services }
         $until = [DateTime]::UtcNow.AddSeconds(25)
         do {
             & $nodeExe $helper toast $root $evidence

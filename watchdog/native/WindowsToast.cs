@@ -14,6 +14,11 @@ internal class WindowsToast {
     private static int Main(string[] args) {
         string stage = "reading toast payload";
         try {
+            if (args.Length == 2 && args[0] == "--register-shortcut") {
+                stage = "registering the installed notification shortcut";
+                ToastShortcut.Register(args[1]);
+                return 0;
+            }
             Console.InputEncoding = new UTF8Encoding(false);
             var request = new JavaScriptSerializer().Deserialize<ToastRequest>(Console.In.ReadToEnd());
             if (request == null || String.IsNullOrEmpty(request.appID)) throw new ArgumentException("Missing toast application ID");
